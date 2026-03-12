@@ -1,3 +1,6 @@
+# 파일 구조
+
+```
 hexapod-server/
 ├── build.gradle
 ├── src/main/
@@ -37,3 +40,4 @@ hexapod-server/
 │   │
 │   └── resources/
 │       └── application.yml
+```
