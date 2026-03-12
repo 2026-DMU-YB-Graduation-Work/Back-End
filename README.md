@@ -41,3 +41,6 @@ hexapod-server/
 │   └── resources/
 │       └── application.yml
 ```
+
+통신 프로토콜 선택
+구간프로토콜이유라즈베리파이 → 백엔드MQTTIoT 표준, 경량, 비동기백엔드 → ReactWebSocket (STOMP)실시간 양방향, 구독 모델React → 백엔드 (명령)REST API로봇 제어 명령
