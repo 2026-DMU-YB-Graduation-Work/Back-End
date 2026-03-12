@@ -43,4 +43,7 @@ hexapod-server/
 ```
 
 통신 프로토콜 선택
-구간프로토콜이유라즈베리파이 → 백엔드MQTTIoT 표준, 경량, 비동기백엔드 → ReactWebSocket (STOMP)실시간 양방향, 구독 모델React → 백엔드 (명령)REST API로봇 제어 명령
+구간                프로토콜                  이유
+라즈베리파이 → 백엔드   MQTT            IoT 표준, 경량, 비동기
+백엔드 → React      WebSocket(STOMP) 실시간 양방향, 구독 모델
+React → 백엔드(명령) REST API             로봇 제어 명령
