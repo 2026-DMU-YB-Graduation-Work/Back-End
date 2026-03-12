@@ -47,3 +47,8 @@ hexapod-server/
 라즈베리파이 → 백엔드   MQTT            IoT 표준, 경량, 비동기
 백엔드 → React      WebSocket(STOMP) 실시간 양방향, 구독 모델
 React → 백엔드(명령) REST API             로봇 제어 명령
+
+
+
+라즈베리파이 → 백엔드: 센서 데이터 수신 (IoT 인바운드)
+백엔드 → React 프론트: 실시간 데이터 푸시 (웹소켓/SSE)
