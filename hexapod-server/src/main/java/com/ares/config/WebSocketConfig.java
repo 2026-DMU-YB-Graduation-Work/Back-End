@@ -1,4 +1,4 @@
-package com.hexapod.config;
+package com.ares.config;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;

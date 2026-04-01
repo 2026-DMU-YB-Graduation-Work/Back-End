@@ -1,4 +1,4 @@
-package com.hexapod.domain.entity;
+package com.ares.domain.entity;
 
 import jakarta.persistence.*;
 import lombok.*;

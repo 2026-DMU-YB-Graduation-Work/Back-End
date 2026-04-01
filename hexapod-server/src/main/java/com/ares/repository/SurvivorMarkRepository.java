@@ -1,6 +1,6 @@
-package com.hexapod.repository;
+package com.ares.repository;
 
-import com.hexapod.domain.entity.SurvivorMark;
+import com.ares.domain.entity.SurvivorMark;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

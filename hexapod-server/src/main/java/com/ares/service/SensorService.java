@@ -1,12 +1,12 @@
-package com.hexapod.service;
+package com.ares.service;
 
-import com.hexapod.domain.dto.SensorBroadcastDto;
-import com.hexapod.domain.dto.SensorDataDto;
-import com.hexapod.domain.entity.Mission;
-import com.hexapod.domain.entity.SensorLog;
-import com.hexapod.repository.MissionRepository;
-import com.hexapod.repository.SensorLogRepository;
-import com.hexapod.websocket.WebSocketPublisher;
+import com.ares.domain.dto.SensorBroadcastDto;
+import com.ares.domain.dto.SensorDataDto;
+import com.ares.domain.entity.Mission;
+import com.ares.domain.entity.SensorLog;
+import com.ares.repository.MissionRepository;
+import com.ares.repository.SensorLogRepository;
+import com.ares.websocket.WebSocketPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,54 +21,47 @@ import java.time.ZoneId;
 @RequiredArgsConstructor
 public class SensorService {
 
-    private static final int OBSTACLE_WARN_DISTANCE_CM = 20;
-    private static final double AUTO_MARK_SURVIVAL_THRESHOLD = 0.7;
+    private static final int OBSTACLE_WARN_CM = 20;
+    private static final double AUTO_MARK_THRESHOLD = 0.7;
 
     private final SensorLogRepository sensorLogRepository;
     private final MissionRepository missionRepository;
     private final SurvivorService survivorService;
     private final WebSocketPublisher webSocketPublisher;
 
-    /**
-     * 라즈베리파이 센서 데이터 수신 후 처리
-     * 1. DB 저장
-     * 2. 생존율 임계값 초과 시 자동 생존자 마킹
-     * 3. 프론트로 WebSocket 브로드캐스트
-     */
     @Transactional
     public void process(SensorDataDto dto) {
-        // 1. 연결된 미션 조회 (missionId 없으면 로그만 남기고 스킵)
-        Mission mission = null;
-        if (dto.getMissionId() != null) {
-            mission = missionRepository.findById(dto.getMissionId()).orElse(null);
-            if (mission == null) {
-                log.warn("존재하지 않는 missionId: {}", dto.getMissionId());
-            }
-        }
+        Mission mission = resolveMission(dto.getMissionId());
 
-        // 2. DB 저장
-        SensorLog log = toEntity(dto, mission);
-        sensorLogRepository.save(log);
+        // ⚠️ 기존 코드 버그: 변수명 'log'가 @Slf4j 필드와 충돌 → 'sensorLog'로 수정
+        SensorLog sensorLog = toEntity(dto, mission);
+        sensorLogRepository.save(sensorLog);
 
-        // 3. 생존율 임계값 초과 → 자동 생존자 마킹
         double survivalRate = getSurvivalRate(dto);
-        if (survivalRate >= AUTO_MARK_SURVIVAL_THRESHOLD) {
+        if (survivalRate >= AUTO_MARK_THRESHOLD) {
             survivorService.autoMarkFromSensor(dto);
         }
 
-        // 4. 프론트로 브로드캐스트
-        SensorBroadcastDto broadcast = toBroadcastDto(dto);
-        webSocketPublisher.broadcastSensor(broadcast);
+        webSocketPublisher.broadcastSensor(toBroadcastDto(dto));
+    }
+
+    private Mission resolveMission(Long missionId) {
+        if (missionId == null) return null;
+        return missionRepository.findById(missionId)
+                .orElseGet(() -> {
+                    log.warn("존재하지 않는 missionId: {}", missionId);
+                    return null;
+                });
     }
 
     private SensorLog toEntity(SensorDataDto dto, Mission mission) {
-        LocalDateTime timestamp = dto.getTimestamp() != null
+        LocalDateTime ts = dto.getTimestamp() != null
                 ? LocalDateTime.ofInstant(Instant.ofEpochMilli(dto.getTimestamp()), ZoneId.of("Asia/Seoul"))
                 : LocalDateTime.now();
 
         return SensorLog.builder()
                 .mission(mission)
-                .timestamp(timestamp)
+                .timestamp(ts)
                 .latitude(dto.getLocation() != null ? dto.getLocation().getLat() : null)
                 .longitude(dto.getLocation() != null ? dto.getLocation().getLng() : null)
                 .heading(dto.getLocation() != null ? dto.getLocation().getHeading() : null)
@@ -84,7 +77,6 @@ public class SensorService {
 
     private SensorBroadcastDto toBroadcastDto(SensorDataDto dto) {
         Integer frontDist = dto.getDistance() != null ? dto.getDistance().getFront() : null;
-        boolean obstacleWarning = frontDist != null && frontDist < OBSTACLE_WARN_DISTANCE_CM;
 
         return SensorBroadcastDto.builder()
                 .robotId(dto.getRobotId())
@@ -100,7 +92,7 @@ public class SensorService {
                 .gasLevel(dto.getGas() != null ? dto.getGas().getLevel() : null)
                 .soundLevel(dto.getSound() != null ? dto.getSound().getLevel() : null)
                 .survivalRate(getSurvivalRate(dto))
-                .obstacleWarning(obstacleWarning)
+                .obstacleWarning(frontDist != null && frontDist < OBSTACLE_WARN_CM)
                 .build();
     }
 

@@ -1,7 +1,7 @@
-package com.hexapod.websocket;
+package com.ares.websocket;
 
-import com.hexapod.domain.dto.AlertDto;
-import com.hexapod.domain.dto.SensorBroadcastDto;
+import com.ares.domain.dto.AlertDto;
+import com.ares.domain.dto.SensorBroadcastDto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;

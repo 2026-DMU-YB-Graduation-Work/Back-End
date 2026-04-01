@@ -1,4 +1,4 @@
-package com.hexapod.mqtt;
+package com.ares.mqtt;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;

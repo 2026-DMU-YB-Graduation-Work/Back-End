@@ -1,12 +1,12 @@
-package com.hexapod.service;
+package com.ares.service;
 
-import com.hexapod.domain.dto.AlertDto;
-import com.hexapod.domain.dto.SensorDataDto;
-import com.hexapod.domain.entity.Mission;
-import com.hexapod.domain.entity.SurvivorMark;
-import com.hexapod.repository.MissionRepository;
-import com.hexapod.repository.SurvivorMarkRepository;
-import com.hexapod.websocket.WebSocketPublisher;
+import com.ares.domain.dto.AlertDto;
+import com.ares.domain.dto.SensorDataDto;
+import com.ares.domain.entity.Mission;
+import com.ares.domain.entity.SurvivorMark;
+import com.ares.repository.MissionRepository;
+import com.ares.repository.SurvivorMarkRepository;
+import com.ares.websocket.WebSocketPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

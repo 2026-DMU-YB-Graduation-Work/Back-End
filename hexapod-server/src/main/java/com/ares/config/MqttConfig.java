@@ -1,4 +1,4 @@
-package com.hexapod.config;
+package com.ares.config;
 
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.springframework.beans.factory.annotation.Value;

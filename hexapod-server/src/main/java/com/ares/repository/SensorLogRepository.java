@@ -1,6 +1,6 @@
-package com.hexapod.repository;
+package com.ares.repository;
 
-import com.hexapod.domain.entity.SensorLog;
+import com.ares.domain.entity.SensorLog;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;

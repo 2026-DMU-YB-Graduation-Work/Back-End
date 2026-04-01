@@ -1,4 +1,4 @@
-package com.hexapod.domain.dto;
+package com.ares.domain.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.*;

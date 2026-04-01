@@ -1,4 +1,4 @@
-package com.hexapod.domain.dto;
+package com.ares.domain.dto;
 
 import lombok.*;
 import java.time.LocalDateTime;
