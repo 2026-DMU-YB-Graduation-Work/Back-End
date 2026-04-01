@@ -69,11 +69,11 @@ public class SurvivorService {
 
         SurvivorMark mark = SurvivorMark.builder()
                 .mission(mission)
-                .latitude(dto.getLocation() != null ? dto.getLocation().getLat() : null)
-                .longitude(dto.getLocation() != null ? dto.getLocation().getLng() : null)
+                .latitude(null)   // GPS 없음 — Dead Reckoning은 프론트에서 계산
+                .longitude(null)
                 .survivalRate(survivalRate)
                 .detectedAt(LocalDateTime.now())
-                .detectedByCamera(false)        // sensors 토픽엔 카메라 정보 없음
+                .detectedByCamera(false)
                 .detectedByThermal(dto.getThermal() != null && dto.getThermal().getMaxTemp() != null
                         && dto.getThermal().getMaxTemp() > 35.0)
                 .detectedBySound(dto.getSound() != null && dto.getSound().getLevel() != null

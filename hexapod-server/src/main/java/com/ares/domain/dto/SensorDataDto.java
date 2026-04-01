@@ -3,37 +3,19 @@ package com.ares.domain.dto;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.*;
 
-/**
- * 라즈베리파이가 MQTT로 전송하는 JSON 포맷
- *
- * 토픽: hexapod/{robotId}/sensors
- * 전송 주기: 1초
- *
- * 라즈베리파이 전송 예시:
- * {
- *   "robotId": "robot-01",
- *   "missionId": 1,
- *   "timestamp": 1710000000000,
- *   "location": { "lat": 37.5, "lng": 127.0, "heading": 45.0 },
- *   "distance": { "front": 80, "left": 150, "right": 200 },
- *   "thermal": { "maxTemp": 36.5 },
- *   "gas": { "level": 12.3 },
- *   "sound": { "level": 55.0 },
- *   "ai": { "survivalRate": 0.82 }
- * }
- */
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@JsonIgnoreProperties(ignoreUnknown = true)     // 라즈베리파이가 필드 추가해도 에러 안남
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class SensorDataDto {
 
     private String robotId;
     private Long missionId;
-    private Long timestamp;                     // epoch millis
+    private Long timestamp;
 
-    private LocationPayload location;
+    // GPS 제거 → 자이로/가속도 센서로 교체
+    private GyroPayload gyro;
     private DistancePayload distance;
     private ThermalPayload thermal;
     private GasPayload gas;
@@ -41,10 +23,13 @@ public class SensorDataDto {
     private AiPayload ai;
 
     @Getter @Setter @NoArgsConstructor
-    public static class LocationPayload {
-        private Double lat;
-        private Double lng;
-        private Double heading;
+    public static class GyroPayload {
+        private Double gyroZ;    // yaw 각속도 (deg/s) — 수평 회전, 방향 추론에 핵심
+        private Double gyroX;    // roll 각속도 (deg/s)
+        private Double gyroY;    // pitch 각속도 (deg/s)
+        private Double accelX;   // X축 가속도 (m/s²)
+        private Double accelY;   // Y축 가속도 (m/s²)
+        private Double speed;    // 추정 속력 (m/s) — 엔코더 or 가속도 적분
     }
 
     @Getter @Setter @NoArgsConstructor
@@ -61,16 +46,16 @@ public class SensorDataDto {
 
     @Getter @Setter @NoArgsConstructor
     public static class GasPayload {
-        private Double level;           // ppm
+        private Double level;
     }
 
     @Getter @Setter @NoArgsConstructor
     public static class SoundPayload {
-        private Double level;           // dB
+        private Double level;
     }
 
     @Getter @Setter @NoArgsConstructor
     public static class AiPayload {
-        private Double survivalRate;    // 0.0 ~ 1.0
+        private Double survivalRate;
     }
 }
