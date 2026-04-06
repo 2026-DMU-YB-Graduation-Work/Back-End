@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ChangeListManager">
+    <list default="true" id="8cc7a779-a339-4a0f-a14a-9dc296fc265f" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/hexapod-client/.gitignore" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/README.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/eslint.config.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/index.html" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/package-lock.json" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/package.json" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/public/favicon.svg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/public/icons.svg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/src/App.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/src/App.jsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/src/assets/hero.png" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/src/assets/react.svg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/src/assets/vite.svg" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/src/components/DeadReckoningMap.jsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/src/components/RobotMap.jsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/src/components/SensorCard.jsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/src/hooks/useDeadReckoning.jsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/src/hooks/useSensorSocket.jsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/src/index.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/src/main.jsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-client/vite.config.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/.gitattributes" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/.gitignore" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/build.gradle" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/gradle/wrapper/gradle-wrapper.jar" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/gradle/wrapper/gradle-wrapper.properties" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/gradlew" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/gradlew.bat" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/settings.gradle" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/HexapodApplication.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/config/MockProperties.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/config/MqttConfig.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/config/WebSocketConfig.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/controller/MissionController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/controller/RobotCommandController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/controller/RobotController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/controller/SurvivorController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/domain/dto/AlertDto.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/domain/dto/SensorBroadcastDto.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/domain/dto/SensorDataDto.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/domain/entity/Mission.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/domain/entity/Robot.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/domain/entity/SensorLog.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/domain/entity/SurvivorMark.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/mock/MockDataFactory.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/mock/MockSensorScheduler.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/mqtt/MqttPublisher.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/mqtt/MqttSubscriber.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/repository/MissionRepository.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/repository/RobotRepository.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/repository/SensorLogRepository.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/repository/SurvivorMarkRepository.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/service/SensorService.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/service/SurvivorService.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/java/com/ares/websocket/WebSocketPublisher.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/main/resources/application.yml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/hexapod-server/src/test/java/com/hexapodserver/HexapodServerApplicationTests.java" beforeDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="ProjectColorInfo"><![CDATA[{
+  "associatedIndex": 5
+}]]></component>
+  <component name="ProjectId" id="3By9EvfEfZSEunGB2EdR435QbRB" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "git-widget-placeholder": "test",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "/home/dogsign25/GraduationWork/ares-server"
+  }
+}]]></component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-30f59d01ecdd-26cb7f24e5b0-intellij.indexing.shared.core-IU-253.29346.240" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="8cc7a779-a339-4a0f-a14a-9dc296fc265f" name="Changes" comment="" />
+      <created>1775450334590</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1775450334590</updated>
+    </task>
+    <servers />
+  </component>
+</project>
