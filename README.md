@@ -223,3 +223,71 @@ robots (1) ──── (N) missions (1) ──── (N) sensor_logs
 |------|------|------|
 | `/topic/sensors/robot-01` | 1초 | 자이로, 거리, 열화상, 가스, 소리, AI 생존율 |
 | `/topic/alert/robot-01` | 즉시 | 생존자 감지 이벤트, 생존율, 트리거 센서 |
+
+### API 사용법
+
+**로그인**
+
+bash
+
+```bash
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"admin1234"}'
+```
+
+응답:
+
+json
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9...",
+  "username": "admin",
+  "role": "ADMIN",
+  "expiresIn": 86400000
+}
+```
+
+**이후 API 호출 시 헤더에 토큰 포함**
+
+bash
+
+```bash
+curl http://localhost:8080/api/robots \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9..."
+```
+
+**회원가입**
+
+bash
+
+```bash
+curl -X POST http://localhost:8080/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"username":"operator1","password":"pass1234","role":"OPERATOR"}'
+```
+
+---
+
+### React에서 사용하는 방법
+
+로그인 후 토큰을 저장하고 모든 API 요청에 포함시키면 됩니다.
+
+javascript
+
+```javascript
+// 로그인
+const res = await fetch('http://localhost:8080/api/auth/login', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ username: 'admin', password: 'admin1234' })
+});
+const { token } = await res.json();
+localStorage.setItem('token', token);
+
+// 이후 API 호출
+const robots = await fetch('http://localhost:8080/api/robots', {
+  headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+});
+```
