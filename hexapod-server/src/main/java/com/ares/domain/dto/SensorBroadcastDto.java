@@ -16,10 +16,13 @@ public class SensorBroadcastDto {
     private Long missionId;
     private LocalDateTime timestamp;
 
-    // 위치
-    private Double latitude;
-    private Double longitude;
-    private Double heading;
+    // 자이로 원시값
+    private Double gyroX;
+    private Double gyroY;
+    private Double gyroZ;       // yaw 각속도 (deg/s)
+    private Double accelX;
+    private Double accelY;
+    private Double speed;       // 추정 속력 (m/s)
 
     // 거리 센서
     private Integer frontDistance;
@@ -34,6 +37,6 @@ public class SensorBroadcastDto {
     // AI
     private Double survivalRate;
 
-    // 장애물 경고 (백엔드에서 판단해서 추가)
-    private Boolean obstacleWarning;    // frontDistance < 20cm 이면 true
+    // 장애물 경고
+    private Boolean obstacleWarning;
 }
