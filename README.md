@@ -291,3 +291,71 @@ const robots = await fetch('http://localhost:8080/api/robots', {
   headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
 });
 ```
+
+---
+
+## Database Schema
+
+### robots - 로봇 관리 테이블
+
+| Column | Type | Constraints | Description |
+|--------|------|------------|-------------|
+| id | BIGINT | PK, AUTO_INCREMENT | 로봇 고유 ID |
+| robot_key | VARCHAR(50) | NOT NULL, UNIQUE | 로봇 식별 키 |
+| status | VARCHAR(20) | DEFAULT 'OFFLINE' | 로봇 상태 (ONLINE / OFFLINE 등) |
+| battery_level | INT | DEFAULT 0 | 배터리 잔량 (%) |
+| gait_mode | VARCHAR(20) | - | 보행 모드(필요 여부 검토해봐야 함) |
+| last_seen_at | DATETIME | - | 마지막 통신 시간 |
+| created_at | DATETIME | DEFAULT CURRENT_TIMESTAMP | 생성 시간 |
+
+
+### missions - 미션(정찰 세션) 테이블
+
+| Column | Type | Constraints | Description |
+|--------|------|------------|-------------|
+| id | BIGINT | PK, AUTO_INCREMENT | 미션 고유 ID |
+| robot_id | BIGINT | FK, NOT NULL | 수행 로봇 ID |
+| area_name | VARCHAR(255) | - | 탐색 지역 이름 |
+| status | VARCHAR(20) | DEFAULT 'IN_PROGRESS' | 미션 상태 (IN_PROGRESS / COMPLETED / ABORTED) |
+| started_at | DATETIME | DEFAULT CURRENT_TIMESTAMP | 미션 시작 시간 |
+| ended_at | DATETIME | - | 미션 종료 시간 |
+
+**Foreign Key**
+- `robot_id` → `robots(id)`
+
+
+### sensor_logs - 실시간 센서 로그 테이블
+
+| Column | Type | Constraints | Description |
+|--------|------|------------|-------------|
+| id | BIGINT | PK, AUTO_INCREMENT | 로그 고유 ID |
+| mission_id | BIGINT | FK, NOT NULL | 연결된 미션 ID |
+| gas_level | DOUBLE | - | 가스 농도 |
+| front_distance | INT | - | 전방 거리 센서 값 |
+| left_distance | INT | - | 좌측 거리 센서 값 |
+| right_distance | INT | - | 우측 거리 센서 값 |
+| gyro_x | DOUBLE | - | 자이로 X축 |
+| gyro_y | DOUBLE | - | 자이로 Y축 |
+| gyro_z | DOUBLE | - | 자이로 Z축 |
+| accel_x | DOUBLE | - | 가속도 X축 |
+| accel_y | DOUBLE | - | 가속도 Y축 |
+| speed | DOUBLE | - | 이동 속도 |
+| survival_rate | DOUBLE | - | 생존자 탐지 확률 |
+| timestamp | DATETIME | DEFAULT CURRENT_TIMESTAMP | 센서 기록 시간 |
+
+**Foreign Key**
+- `mission_id` → `missions(id)`
+
+
+### survivor_marks - 생존자 마킹 데이터 테이블
+
+| Column | Type | Constraints | Description |
+|--------|------|------------|-------------|
+| id | BIGINT | PK, AUTO_INCREMENT | 마킹 고유 ID |
+| mission_id | BIGINT | FK, NOT NULL | 연결된 미션 ID |
+| survival_rate | DOUBLE | - | 생존자 탐지 확률 |
+| snapshot_url | VARCHAR(512) | - | 탐지 당시 이미지 URL |
+| detected_at | DATETIME | DEFAULT CURRENT_TIMESTAMP | 탐지 시간 |
+
+**Foreign Key**
+- `mission_id` → `missions(id)`
