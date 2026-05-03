@@ -296,66 +296,55 @@ const robots = await fetch('http://localhost:8080/api/robots', {
 
 ## Database Schema
 
-### robots - 로봇 관리 테이블
+### 1. `users` (User Accounts)
+| Field | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| **id** | BIGINT | PRIMARY KEY, AUTO_INCREMENT | 고유 식별자 |
+| **username** | VARCHAR(50) | NOT NULL, UNIQUE | 사용자 계정 ID |
+| **password** | VARCHAR(255) | NOT NULL | 암호화된 비밀번호 (BCrypt) |
+| **role** | VARCHAR(10) | DEFAULT 'OPERATOR' | 사용자 권한 (ADMIN, OPERATOR) |
+| **created_at** | DATETIME | DEFAULT CURRENT_TIMESTAMP | 계정 생성 일시 |
 
-| Column | Type | Constraints | Description |
-|--------|------|------------|-------------|
-| id | BIGINT | PK, AUTO_INCREMENT | 로봇 고유 ID |
-| robot_key | VARCHAR(50) | NOT NULL, UNIQUE | 로봇 식별 키 |
-| status | VARCHAR(20) | DEFAULT 'OFFLINE' | 로봇 상태 (ONLINE / OFFLINE 등) |
-| battery_level | INT | DEFAULT 0 | 배터리 잔량 (%) |
-| gait_mode | VARCHAR(20) | - | 보행 모드(필요 여부 검토해봐야 함) |
-| last_seen_at | DATETIME | - | 마지막 통신 시간 |
-| created_at | DATETIME | DEFAULT CURRENT_TIMESTAMP | 생성 시간 |
+### 2. `robots` (Robot Management)
+| Field | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| **id** | BIGINT | PRIMARY KEY, AUTO_INCREMENT | 고유 식별자 |
+| **robot_key** | VARCHAR(50) | NOT NULL, UNIQUE | 로봇 고유 식별 키 (MQTT Topic용) |
+| **status** | VARCHAR(20) | DEFAULT 'OFFLINE' | 현재 상태 (ONLINE, OFFLINE, ERROR) |
+| **last_seen_at** | DATETIME | | 마지막 통신 확인 시간 |
+| **created_at** | DATETIME | DEFAULT CURRENT_TIMESTAMP | 로봇 등록 일시 |
 
+### 3. `missions` (Mission History)
+| Field | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| **id** | BIGINT | PRIMARY KEY, AUTO_INCREMENT | 고유 식별자 |
+| **robot_id** | BIGINT | FOREIGN KEY (robots.id) | 투입된 로봇 ID |
+| **user_id** | BIGINT | FOREIGN KEY (users.id) | 미션 담당 운영자 ID |
+| **area_name** | VARCHAR(255) | | 수색 구역 명칭 |
+| **status** | VARCHAR(20) | CHECK (Status) | 미션 진행 상태 (IN_PROGRESS, COMPLETED, ABORTED) |
+| **started_at** | DATETIME | DEFAULT CURRENT_TIMESTAMP | 미션 시작 시간 |
+| **ended_at** | DATETIME | | 미션 종료 시간 |
 
-### missions - 미션(정찰 세션) 테이블
+### 4. `sensor_logs` (Real-time Sensor Data)
+| Field | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| **id** | BIGINT | PRIMARY KEY, AUTO_INCREMENT | 고유 식별자 |
+| **mission_id** | BIGINT | FOREIGN KEY (missions.id) | 연결된 미션 ID |
+| **gas_level** | DOUBLE | | 가스 농도 수치 |
+| **front_distance**| INT | | 전방 장애물 거리 (cm) |
+| **heading** | DOUBLE | | 로봇 현재 방향 (각도) |
+| **speed** | DOUBLE | | 로봇 이동 속도 |
+| **posX** | DOUBLE | | 맵 기준 X 좌표 |
+| **posY** | DOUBLE | | 맵 기준 Y 좌표 |
+| **timestamp** | DATETIME | DEFAULT CURRENT_TIMESTAMP | 데이터 수신 시간 |
 
-| Column | Type | Constraints | Description |
-|--------|------|------------|-------------|
-| id | BIGINT | PK, AUTO_INCREMENT | 미션 고유 ID |
-| robot_id | BIGINT | FK, NOT NULL | 수행 로봇 ID |
-| area_name | VARCHAR(255) | - | 탐색 지역 이름 |
-| status | VARCHAR(20) | DEFAULT 'IN_PROGRESS' | 미션 상태 (IN_PROGRESS / COMPLETED / ABORTED) |
-| started_at | DATETIME | DEFAULT CURRENT_TIMESTAMP | 미션 시작 시간 |
-| ended_at | DATETIME | - | 미션 종료 시간 |
-
-**Foreign Key**
-- `robot_id` → `robots(id)`
-
-
-### sensor_logs - 실시간 센서 로그 테이블
-
-| Column | Type | Constraints | Description |
-|--------|------|------------|-------------|
-| id | BIGINT | PK, AUTO_INCREMENT | 로그 고유 ID |
-| mission_id | BIGINT | FK, NOT NULL | 연결된 미션 ID |
-| gas_level | DOUBLE | - | 가스 농도 |
-| front_distance | INT | - | 전방 거리 센서 값 |
-| left_distance | INT | - | 좌측 거리 센서 값 |
-| right_distance | INT | - | 우측 거리 센서 값 |
-| gyro_x | DOUBLE | - | 자이로 X축 |
-| gyro_y | DOUBLE | - | 자이로 Y축 |
-| gyro_z | DOUBLE | - | 자이로 Z축 |
-| accel_x | DOUBLE | - | 가속도 X축 |
-| accel_y | DOUBLE | - | 가속도 Y축 |
-| speed | DOUBLE | - | 이동 속도 |
-| survival_rate | DOUBLE | - | 생존자 탐지 확률 |
-| timestamp | DATETIME | DEFAULT CURRENT_TIMESTAMP | 센서 기록 시간 |
-
-**Foreign Key**
-- `mission_id` → `missions(id)`
-
-
-### survivor_marks - 생존자 마킹 데이터 테이블
-
-| Column | Type | Constraints | Description |
-|--------|------|------------|-------------|
-| id | BIGINT | PK, AUTO_INCREMENT | 마킹 고유 ID |
-| mission_id | BIGINT | FK, NOT NULL | 연결된 미션 ID |
-| survival_rate | DOUBLE | - | 생존자 탐지 확률 |
-| snapshot_url | VARCHAR(512) | - | 탐지 당시 이미지 URL |
-| detected_at | DATETIME | DEFAULT CURRENT_TIMESTAMP | 탐지 시간 |
-
-**Foreign Key**
-- `mission_id` → `missions(id)`
+### 5. `survivor_marks` (Detection History)
+| Field | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| **id** | BIGINT | PRIMARY KEY, AUTO_INCREMENT | 고유 식별자 |
+| **mission_id** | BIGINT | FOREIGN KEY (missions.id) | 탐지 당시 미션 ID |
+| **survival_rate** | DOUBLE | | 탐지된 생존자 확률 (%) |
+| **detected_at** | DATETIME | DEFAULT CURRENT_TIMESTAMP | 생존자 탐지 시간 |
+| **posX** | DOUBLE | | 탐지 지점 X 좌표 |
+| **posY** | DOUBLE | | 탐지 지점 Y 좌표 |
+| **heading** | DOUBLE | | 탐지 당시 로봇 방향 |
