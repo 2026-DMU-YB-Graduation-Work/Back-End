@@ -21,24 +21,21 @@ public class SensorLog {
     @JoinColumn(name = "mission_id")
     private Mission mission;
 
-    @Column(nullable = false)
-    private LocalDateTime timestamp;
-
-    // 위치
-    private Double latitude;
-    private Double longitude;
-    private Double heading;             // 진행 방향각 (0~360도)
+    // 생존자 탐지 센서
+    private Double gasLevel;            // 가스 농도 (ppm)
 
     // 장애물 거리 센서 (cm)
     private Integer frontDistance;
-    private Integer leftDistance;
-    private Integer rightDistance;
 
-    // 생존자 탐지 센서
-    private Double thermalMaxTemp;      // 열화상 최고 감지 온도 (℃)
-    private Double gasLevel;            // 가스 농도 (ppm)
-    private Double soundLevel;          // 소리 감지 (dB)
+    // 위치
+    private Double heading;             // 진행 방향각 (0~360도)
+    private Double speed;
+    private Double posX;
+    private Double posY;
 
-    // AI 생존율 (0.0 ~ 1.0)
-    private Double survivalRate;
+    @Column(nullable = false)
+    private LocalDateTime timestamp;
+
+
+
 }

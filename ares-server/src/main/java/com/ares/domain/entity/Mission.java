@@ -19,6 +19,10 @@ public class Mission {
     @JoinColumn(name = "robot_id", nullable = false)
     private Robot robot;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
     private String areaName;            // 정찰 지역명
 
     @Column(nullable = false)

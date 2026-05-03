@@ -36,19 +36,11 @@ public class SurvivorService {
 
         SurvivorMark mark = SurvivorMark.builder()
                 .mission(mission)
-                .latitude(dto.getLat())
-                .longitude(dto.getLng())
                 .survivalRate(dto.getSurvivalRate())
                 .detectedAt(toLocalDateTime(dto.getTimestamp()))
-                .snapshotUrl(dto.getSnapshotUrl())
-                .detectedByCamera(dto.getTriggers() != null && Boolean.TRUE.equals(dto.getTriggers().getCamera()))
-                .detectedByThermal(dto.getTriggers() != null && Boolean.TRUE.equals(dto.getTriggers().getThermal()))
-                .detectedBySound(dto.getTriggers() != null && Boolean.TRUE.equals(dto.getTriggers().getSound()))
                 .build();
 
         survivorMarkRepository.save(mark);
-        log.info("생존자 마킹 저장 | lat: {}, lng: {}, survivalRate: {}",
-                dto.getLat(), dto.getLng(), dto.getSurvivalRate());
 
         // 프론트로 즉시 알림
         webSocketPublisher.broadcastAlert(dto);
@@ -69,15 +61,7 @@ public class SurvivorService {
 
         SurvivorMark mark = SurvivorMark.builder()
                 .mission(mission)
-                .latitude(null)   // GPS 없음 — Dead Reckoning은 프론트에서 계산
-                .longitude(null)
-                .survivalRate(survivalRate)
                 .detectedAt(LocalDateTime.now())
-                .detectedByCamera(false)
-                .detectedByThermal(dto.getThermal() != null && dto.getThermal().getMaxTemp() != null
-                        && dto.getThermal().getMaxTemp() > 35.0)
-                .detectedBySound(dto.getSound() != null && dto.getSound().getLevel() != null
-                        && dto.getSound().getLevel() > 60.0)
                 .build();
 
         survivorMarkRepository.save(mark);

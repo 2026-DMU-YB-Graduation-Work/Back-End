@@ -3,6 +3,7 @@ package com.ares.controller;
 import com.ares.domain.dto.AuthDto;
 import com.ares.service.AuthService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,6 +13,8 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
 @CrossOrigin(origins = "*")
+
+@Profile("!test")
 public class AuthController {
 
     private final AuthService authService;

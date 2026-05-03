@@ -62,14 +62,13 @@ public class SensorService {
         return SensorLog.builder()
                 .mission(mission)
                 .timestamp(ts)
-                // 위치는 프론트에서 dead reckoning으로 계산하므로 저장 안 함
-                .frontDistance(dto.getDistance() != null ? dto.getDistance().getFront() : null)
-                .leftDistance(dto.getDistance() != null ? dto.getDistance().getLeft() : null)
-                .rightDistance(dto.getDistance() != null ? dto.getDistance().getRight() : null)
-                .thermalMaxTemp(dto.getThermal() != null ? dto.getThermal().getMaxTemp() : null)
                 .gasLevel(dto.getGas() != null ? dto.getGas().getLevel() : null)
-                .soundLevel(dto.getSound() != null ? dto.getSound().getLevel() : null)
-                .survivalRate(getSurvivalRate(dto))
+                .frontDistance(dto.getDistance() != null ? dto.getDistance().getFront() : null)
+                // 엔티티 필드명에 매핑[cite: 1]
+                .posX(dto.getPosition() != null ? dto.getPosition().getPosX() : null)
+                .posY(dto.getPosition() != null ? dto.getPosition().getPosY() : null)
+                .heading(dto.getPosition() != null ? dto.getPosition().getHeading() : null)
+                .speed(dto.getGyro() != null ? dto.getGyro().getSpeed() : null)
                 .build();
     }
 

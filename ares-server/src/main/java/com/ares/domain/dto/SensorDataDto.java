@@ -22,6 +22,14 @@ public class SensorDataDto {
     private SoundPayload sound;
     private AiPayload ai;
 
+    private PositionPayload position; // GPS 대신 추가
+
+    @Getter @Setter @NoArgsConstructor
+    public static class PositionPayload {
+        private Double posX;    // 데드 레코닝 추정 X
+        private Double posY;    // 데드 레코닝 추정 Y
+        private Double heading; // 현재 방향 (0~360)
+    }
     @Getter @Setter @NoArgsConstructor
     public static class GyroPayload {
         private Double gyroZ;    // yaw 각속도 (deg/s) — 수평 회전, 방향 추론에 핵심

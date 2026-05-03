@@ -23,7 +23,9 @@ public class MockDataFactory {
     private final Random random = new Random();
 
     // 로봇 운동 상태
-    private double heading = 0.0;       // 현재 방향각 (deg)
+    private double posX = 0.0;
+    private double posY = 0.0;
+    private double heading = 0.0;      // 현재 방향각 (deg)
     private double speed = 0.15;        // 이동 속력 (m/s)
     private long lastTick = System.currentTimeMillis();
     private int phase = 0;              // 0:직진 1:좌회전 2:직진 3:우회전 순환
@@ -83,6 +85,11 @@ public class MockDataFactory {
         ai.setSurvivalRate(0.05 + random.nextDouble() * 0.20);
         dto.setAi(ai);
 
+        SensorDataDto.PositionPayload pos = new SensorDataDto.PositionPayload();
+        pos.setPosX(posX);
+        pos.setPosY(posY);
+        pos.setHeading(heading);
+        dto.setPosition(pos);
         return dto;
     }
 
@@ -101,8 +108,6 @@ public class MockDataFactory {
         alert.setRobotId(robotId);
         alert.setMissionId(missionId);
         alert.setTimestamp(System.currentTimeMillis());
-        alert.setLat(0.0);
-        alert.setLng(0.0);
         alert.setSurvivalRate(0.75 + random.nextDouble() * 0.24);
 
         AlertDto.TriggerPayload triggers = new AlertDto.TriggerPayload();
@@ -115,6 +120,9 @@ public class MockDataFactory {
         base.getSound().setLevel(65.0 + random.nextDouble() * 20.0);
         base.getAi().setSurvivalRate(alert.getSurvivalRate());
 
+        alert.setPosX(base.getPosition().getPosX()); // 현재 위치 복사[cite: 1]
+        alert.setPosY(base.getPosition().getPosY());
+        alert.setHeading(base.getPosition().getHeading());
         return alert;
     }
 
