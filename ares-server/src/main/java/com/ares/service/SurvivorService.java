@@ -38,6 +38,9 @@ public class SurvivorService {
                 .mission(mission)
                 .survivalRate(dto.getSurvivalRate())
                 .detectedAt(toLocalDateTime(dto.getTimestamp()))
+                .posX(dto.getPosX())
+                .posY(dto.getPosY())
+                .heading(dto.getHeading())
                 .build();
 
         survivorMarkRepository.save(mark);
@@ -61,7 +64,11 @@ public class SurvivorService {
 
         SurvivorMark mark = SurvivorMark.builder()
                 .mission(mission)
+                .survivalRate(dto.getAi() != null ? dto.getAi().getSurvivalRate() : 0.0)
                 .detectedAt(LocalDateTime.now())
+                .posX(dto.getPosition() != null ? dto.getPosition().getPosX() : null)
+                .posY(dto.getPosition() != null ? dto.getPosition().getPosY() : null)
+                .heading(dto.getPosition() != null ? dto.getPosition().getHeading() : null)
                 .build();
 
         survivorMarkRepository.save(mark);

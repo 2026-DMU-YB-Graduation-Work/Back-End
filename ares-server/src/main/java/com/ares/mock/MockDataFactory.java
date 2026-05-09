@@ -42,7 +42,9 @@ public class MockDataFactory {
         heading += gyroZ * dt;
         if (heading > 180) heading -= 360;
         if (heading < -180) heading += 360;
-
+        double rad = Math.toRadians(heading);
+        posX += Math.cos(rad) * speed * dt;
+        posY += Math.sin(rad) * speed * dt;
         phaseTick++;
         if (phaseTick > 30) { phase = (phase + 1) % 4; phaseTick = 0; }
 
@@ -64,22 +66,23 @@ public class MockDataFactory {
         // 거리 센서
         SensorDataDto.DistancePayload dist = new SensorDataDto.DistancePayload();
         dist.setFront(simulateDistance(80));
-        dist.setLeft(simulateDistance(150));
-        dist.setRight(simulateDistance(150));
+//        dist.setLeft(simulateDistance(150));
+//        dist.setRight(simulateDistance(150));
         dto.setDistance(dist);
 
-        // 환경 센서
-        SensorDataDto.ThermalPayload thermal = new SensorDataDto.ThermalPayload();
-        thermal.setMaxTemp(25.0 + random.nextDouble() * 5.0);
-        dto.setThermal(thermal);
+        // 온습도 센서
+        SensorDataDto.EnvironmentPayload env = new SensorDataDto.EnvironmentPayload();
+        env.setTemperature(20.0 + random.nextDouble() * 25.0); // 20~45도
+        env.setHumidity(30.0 + random.nextDouble() * 40.0);   // 30~70%
+        dto.setEnvironment(env);
 
         SensorDataDto.GasPayload gas = new SensorDataDto.GasPayload();
         gas.setLevel(10.0 + random.nextDouble() * 10.0);
         dto.setGas(gas);
 
-        SensorDataDto.SoundPayload sound = new SensorDataDto.SoundPayload();
-        sound.setLevel(40.0 + random.nextDouble() * 15.0);
-        dto.setSound(sound);
+//        SensorDataDto.SoundPayload sound = new SensorDataDto.SoundPayload();
+//        sound.setLevel(40.0 + random.nextDouble() * 15.0);
+//        dto.setSound(sound);
 
         SensorDataDto.AiPayload ai = new SensorDataDto.AiPayload();
         ai.setSurvivalRate(0.05 + random.nextDouble() * 0.20);
@@ -110,14 +113,14 @@ public class MockDataFactory {
         alert.setTimestamp(System.currentTimeMillis());
         alert.setSurvivalRate(0.75 + random.nextDouble() * 0.24);
 
-        AlertDto.TriggerPayload triggers = new AlertDto.TriggerPayload();
-        triggers.setCamera(random.nextBoolean());
-        triggers.setThermal(true);
-        triggers.setSound(random.nextBoolean());
-        alert.setTriggers(triggers);
-
-        base.getThermal().setMaxTemp(36.5 + random.nextDouble() * 1.5);
-        base.getSound().setLevel(65.0 + random.nextDouble() * 20.0);
+//        AlertDto.TriggerPayload triggers = new AlertDto.TriggerPayload();
+//        triggers.setCamera(random.nextBoolean());
+//        triggers.setThermal(true);
+//        triggers.setSound(random.nextBoolean());
+//        alert.setTriggers(triggers);
+//
+//        base.getThermal().setMaxTemp(36.5 + random.nextDouble() * 1.5);
+//        base.getSound().setLevel(65.0 + random.nextDouble() * 20.0);
         base.getAi().setSurvivalRate(alert.getSurvivalRate());
 
         alert.setPosX(base.getPosition().getPosX()); // 현재 위치 복사[cite: 1]

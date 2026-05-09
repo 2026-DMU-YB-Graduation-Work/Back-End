@@ -33,6 +33,10 @@ public class SensorLog {
     private Double posX;
     private Double posY;
 
+    //온도 & 습도
+    private Double temperature;
+    private Double humidity;
+
     @Column(nullable = false)
     private LocalDateTime timestamp;
 

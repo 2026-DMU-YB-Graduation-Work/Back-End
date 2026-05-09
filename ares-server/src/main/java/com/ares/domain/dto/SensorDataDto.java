@@ -17,12 +17,16 @@ public class SensorDataDto {
     // GPS 제거 → 자이로/가속도 센서로 교체
     private GyroPayload gyro;
     private DistancePayload distance;
-    private ThermalPayload thermal;
+//    private ThermalPayload thermal;
     private GasPayload gas;
-    private SoundPayload sound;
+//    private SoundPayload sound;
     private AiPayload ai;
 
-    private PositionPayload position; // GPS 대신 추가
+    //온도 & 습도
+    private EnvironmentPayload environment;
+
+
+    private PositionPayload position;
 
     @Getter @Setter @NoArgsConstructor
     public static class PositionPayload {
@@ -43,24 +47,31 @@ public class SensorDataDto {
     @Getter @Setter @NoArgsConstructor
     public static class DistancePayload {
         private Integer front;
-        private Integer left;
-        private Integer right;
+//        private Integer left;
+//        private Integer right;
     }
 
+
     @Getter @Setter @NoArgsConstructor
-    public static class ThermalPayload {
-        private Double maxTemp;
+    public static class EnvironmentPayload {
+        private Double temperature;
+        private Double humidity;
     }
+//
+//    @Getter @Setter @NoArgsConstructor
+//    public static class ThermalPayload {
+//        private Double maxTemp;
+//    }
 
     @Getter @Setter @NoArgsConstructor
     public static class GasPayload {
         private Double level;
     }
 
-    @Getter @Setter @NoArgsConstructor
-    public static class SoundPayload {
-        private Double level;
-    }
+//    @Getter @Setter @NoArgsConstructor
+//    public static class SoundPayload {
+//        private Double level;
+//    }
 
     @Getter @Setter @NoArgsConstructor
     public static class AiPayload {

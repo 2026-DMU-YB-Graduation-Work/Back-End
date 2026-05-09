@@ -39,12 +39,12 @@ public class AlertDto {
     private Double heading;   // 감지 당시 방향 추가
     private Double survivalRate;
 
-    private TriggerPayload triggers;
-
-    @Getter @Setter @NoArgsConstructor
-    public static class TriggerPayload {
-        private Boolean camera;
-        private Boolean thermal;
-        private Boolean sound;
-    }
+//    private TriggerPayload triggers;
+//
+//    @Getter @Setter @NoArgsConstructor
+//    public static class TriggerPayload {
+//        private Boolean camera;
+//        private Boolean thermal;
+//        private Boolean sound;
+//    }
 }
