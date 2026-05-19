@@ -24,7 +24,7 @@ mqtt:
     status: hexapod/+/status
 
 mock:
-  enabled: true
+  enabled: false
   robot-id: robot-01
   robot-name: "Ares-1"
   interval-ms: 1000
@@ -39,4 +39,4 @@ jwt:
   expiration-ms: 86400000   # 24시간
 
 server:
-  port: 8083
+  port: 8086

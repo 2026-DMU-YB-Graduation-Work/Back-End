@@ -34,9 +34,10 @@ public class AuthController {
     public ResponseEntity<?> register(@RequestBody AuthDto.RegisterRequest req) {
         try {
             authService.register(req);
-            return ResponseEntity.ok(Map.of("message", "회원가입 성공"));
+            return ResponseEntity.ok(Map.of("message", "회원가입 신청 성공! 시스템 관리자의 승인 후 로그인이 가능합니다."));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
+
     }
 }

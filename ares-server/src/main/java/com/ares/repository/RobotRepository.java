@@ -9,4 +9,5 @@ import java.util.Optional;
 @Repository
 public interface RobotRepository extends JpaRepository<Robot, Long> {
     Optional<Robot> findByRobotKey(String robotKey);
+    boolean existsByRobotKey(String robotKey);
 }

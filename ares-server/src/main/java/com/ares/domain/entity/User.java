@@ -25,8 +25,19 @@ public class User {
     private Role role;
 
     private LocalDateTime createdAt;
+    private LocalDateTime approvedAt;
 
     public enum Role {
         ADMIN, OPERATOR
+    }
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private UserStatus status;
+
+    public enum UserStatus {
+        PENDING,
+        APPROVED,
+        REJECTED
     }
 }

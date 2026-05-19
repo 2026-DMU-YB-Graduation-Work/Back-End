@@ -31,6 +31,8 @@ public class SecurityConfig {
                         // 인증 없이 허용
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/ws/**").permitAll()          // WebSocket
+
+                        .requestMatchers("/api/admin/**").authenticated()
                         // 나머지는 로그인 필요
                         .anyRequest().authenticated()
                 )
@@ -41,9 +43,9 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-//        return new BCryptPasswordEncoder();
+        return new BCryptPasswordEncoder();
     // 암호화 없이 평문으로 비교하는 테스트용 인코더
-    return org.springframework.security.crypto.password.NoOpPasswordEncoder.getInstance();
+    //return org.springframework.security.crypto.password.NoOpPasswordEncoder.getInstance();
     }
 
     @Bean
