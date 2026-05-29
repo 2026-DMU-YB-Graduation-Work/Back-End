@@ -33,7 +33,7 @@ mock:
 
 logging:
   level:
-    com.hexapod: INFO
+    com.ares: INFO
 
 jwt:
   secret: hexapod-secret-key-must-be-at-least-256-bits-long-for-hs256

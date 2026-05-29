@@ -2,6 +2,7 @@ package com.ares.config;
 
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.integration.annotation.ServiceActivator;
@@ -80,6 +81,7 @@ public class MqttConfig {
      * 메시지 수신 시 mqttInboundChannel 로 전달
      */
     @Bean
+    @ConditionalOnProperty(name = "mock.enabled", havingValue = "false", matchIfMissing = true)
     public MqttPahoMessageDrivenChannelAdapter mqttInboundAdapter() {
         MqttPahoMessageDrivenChannelAdapter adapter =
                 new MqttPahoMessageDrivenChannelAdapter(
