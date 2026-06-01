@@ -1,8 +1,11 @@
 package com.ares.domain.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "missions")
@@ -16,14 +19,29 @@ public class Mission {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "robot_id", nullable = false)
+    @JoinColumn(name = "robot_id", nullable = true)
     private Robot robot;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private User user;
 
-    private String areaName;            // 정찰 지역명
+    @Column(nullable = false)
+    private String sido;
+
+    @Column(nullable = false)
+    private String sigungu;
+
+    @Column(nullable = false)
+    private String dong;
+
+    @Column(nullable = false, length = 1000)
+    private String description;
+
+    @Builder.Default
+    @OneToMany(mappedBy = "mission", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Zone> zones = new ArrayList<>();
 
     @Column(nullable = false)
     private LocalDateTime startedAt;
@@ -35,5 +53,10 @@ public class Mission {
 
     public enum MissionStatus {
         IN_PROGRESS, COMPLETED, ABORTED
+    }
+
+    public void addZone(Zone zone) {
+        this.zones.add(zone);
+        zone.setMission(this);
     }
 }

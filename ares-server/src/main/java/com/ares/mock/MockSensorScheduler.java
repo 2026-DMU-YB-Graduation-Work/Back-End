@@ -52,15 +52,20 @@ public class MockSensorScheduler {
      */
     @PostConstruct
     public void init() {
+        // 1. 기본 admin 계정 확인 및 생성 순서 조정 (아래 중복 체크 제거 및 최적화)
         User admin = userRepository.findByUsername("admin")
-                .orElseGet(() -> userRepository.save(User.builder()
-                        .username("admin")
-                        .password(passwordEncoder.encode("admin1234"))
-                        .role(User.Role.ADMIN)
-                        .createdAt(LocalDateTime.now())
-                        .build()));
+                .orElseGet(() -> {
+                    User newAdmin = userRepository.save(User.builder()
+                            .username("admin")
+                            .password(passwordEncoder.encode("admin1234"))
+                            .role(User.Role.ADMIN)
+                            .createdAt(LocalDateTime.now())
+                            .build());
+                    log.info("✅ 기본 admin 계정 생성 완료 (admin / admin1234)");
+                    return newAdmin;
+                });
 
-
+        // 2. Mock 로봇 확인 및 생성
         Robot robot = robotRepository.findByRobotKey(props.getRobotId())
                 .orElseGet(() -> robotRepository.save(Robot.builder()
                         .robotKey(props.getRobotId())
@@ -68,29 +73,21 @@ public class MockSensorScheduler {
                         .createdAt(LocalDateTime.now())
                         .build()));
 
-
+        // 3. 💡 리팩토링된 Mission 엔티티 필드에 맞춰 가상 미션 데이터 빌드
         Mission mission = missionRepository.findByRobotAndStatus(robot, Mission.MissionStatus.IN_PROGRESS)
                 .orElseGet(() -> missionRepository.save(Mission.builder()
-                        .robot(robot)
-                        .user(admin) // ✨ 이 부분이 핵심입니다![cite: 1]
-                        .areaName("Mock 테스트 구역")
+                        .robot(robot)    // nullable = false 만족
+                        .user(admin)     // nullable = false 만족
+                        .sido("서울특별시")
+                        .sigungu("구로구")
+                        .dong("고척동")
+                        .description("[MOCK AUTO] 가상 데이터 파이프라인 연동 테스트 실행 중")
                         .startedAt(LocalDateTime.now())
                         .status(Mission.MissionStatus.IN_PROGRESS)
                         .build()));
 
         missionId = mission.getId();
-        log.info("✅ Mock 미션 준비 완료 | missionId: {}", missionId);
-
-
-        if (!userRepository.existsByUsername("admin")) {
-            userRepository.save(User.builder()
-                    .username("admin")
-                    .password(passwordEncoder.encode("admin1234"))
-                    .role(User.Role.ADMIN)
-                    .createdAt(LocalDateTime.now())
-                    .build());
-            log.info("✅ 기본 admin 계정 생성 완료 (admin / admin1234)");
-        }
+        log.info("✅ Mock 미션 준비 완료 | missionId: {}, 할당 로봇: {}", missionId, robot.getRobotKey());
     }
 
     /**
@@ -115,6 +112,4 @@ public class MockSensorScheduler {
             log.error("[MOCK] 센서 데이터 생성 실패: {}", e.getMessage(), e);
         }
     }
-
-
 }
