@@ -23,6 +23,12 @@ public class Zone {
     @Column(nullable = false)
     private String zoneName;
 
+    @Column(nullable = true)
+    private String operator;
+
+    @Column(nullable = true)
+    private String robotId;
+
     @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -31,6 +37,7 @@ public class Zone {
     public enum ZoneStatus {
         READY,
         RUNNING,
-        COMPLETED
+        COMPLETED,
+        ABORTED
     }
 }

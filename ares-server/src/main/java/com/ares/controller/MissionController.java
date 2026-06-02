@@ -12,8 +12,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/missions")
@@ -50,9 +52,7 @@ public class MissionController {
     /** 미션 시작 */
     @PostMapping("/start")
     public ResponseEntity<?> startMission(@RequestBody Map<String, Object> body) {
-        String robotKey = (String)body.get("robotId");
         Long userId = Long.valueOf(body.get("userId").toString());
-
         String sido = (String) body.get("sido");
         String sigungu = (String) body.get("sigungu");
         String dong = (String) body.get("dong");
@@ -62,16 +62,9 @@ public class MissionController {
         if (user == null) {
             return ResponseEntity.badRequest().body("유저(관리자)를 찾을 수 없습니다 ID: " + userId);
         }
-        Robot robot = null;
-        if (robotKey != null && !robotKey.trim().isEmpty()) {
-            robot = robotRepository.findByRobotKey(robotKey).orElse(null);
-            if (robot == null) {
-                return ResponseEntity.badRequest().body("로봇을 찾을 수 없습니다: " + robotKey);
-            }
-        }
+
 
         Mission mission = missionRepository.save(Mission.builder()
-                .robot(robot)
                 .user(user)
                 .sido(sido)
                 .sigungu(sigungu)
@@ -133,4 +126,133 @@ public class MissionController {
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
+
+    @PutMapping("/zones/{zoneId}/assign")
+    @Transactional
+    public ResponseEntity<?> assignOperatorAndRobot(@PathVariable Long zoneId, @RequestBody Map<String, String> body) {
+        String operator = body.get("operator");
+        String robotId = body.get("robotId");
+
+        Optional<Zone> activeZone =
+                zoneRepository.findByOperatorAndStatus(
+                        operator,
+                        Zone.ZoneStatus.RUNNING
+                );
+
+        if (activeZone.isPresent()
+                && !activeZone.get().getId().equals(zoneId)) {
+            return ResponseEntity.badRequest()
+                    .body("이미 다른 구역을 탐색중입니다.");
+        }
+
+        Robot robot = robotRepository
+                .findByRobotKey(robotId)
+                .orElseThrow(() ->
+                        new RuntimeException("로봇을 찾을 수 없습니다."));
+
+        if (robot.getUsageStatus() == Robot.UsageStatus.IN_USE) {
+            Optional<Zone> currentZone = zoneRepository.findById(zoneId);
+            if (currentZone.isEmpty()
+                    || !robotId.equals(currentZone.get().getRobotId())) {
+                return ResponseEntity.badRequest()
+                        .body("이미 사용중인 로봇입니다.");
+            }
+        }
+
+        return zoneRepository.findById(zoneId).map(zone -> {
+
+            zone.setOperator(operator);
+            zone.setRobotId(robotId);
+            zone.setStatus(Zone.ZoneStatus.RUNNING);
+            robot.setUsageStatus(Robot.UsageStatus.IN_USE);
+            robotRepository.save(robot);
+            zoneRepository.save(zone);
+            return ResponseEntity.ok(zone);
+
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/zones/{zoneId}/release")
+    @Transactional
+    public ResponseEntity<?> releaseZoneAssignment(@PathVariable Long zoneId) {
+        return zoneRepository.findById(zoneId).map(zone -> {
+            zone.setOperator(null);
+            zone.setRobotId(null);
+            zone.setStatus(Zone.ZoneStatus.READY); // 대기 상태로 복귀
+            return ResponseEntity.ok(zoneRepository.save(zone));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/active-zone/{operator}")
+    public ResponseEntity<?> getActiveZoneByOperator(@PathVariable String operator) {
+        // URL 디코딩 등의 문제를 방지하고 깔끔하게 경로에서 운영자 이름을 파싱합니다.
+        System.out.println("===== active-zone 진입 =====");
+        System.out.println("operator = " + operator);
+
+        Optional<Zone> activeZone = zoneRepository.findByOperator(operator);
+
+        if (activeZone.isPresent()) {
+            Zone zone = activeZone.get();
+            Map<String, Object> result = new HashMap<>();
+
+            if (zone.getMission() != null) {
+                result.put("missionId", zone.getMission().getId());
+            } else {
+                result.put("missionId", null);
+            }
+
+            result.put("zoneId", zone.getId());
+            result.put("robotId", zone.getRobotId());
+            return ResponseEntity.ok(result);
+        }
+
+        return ResponseEntity.noContent().build();
+    }
+    @PutMapping("/zones/{zoneId}/complete")
+    @Transactional
+    public ResponseEntity<?> completeZone(@PathVariable Long zoneId) {
+
+        return zoneRepository.findById(zoneId).map(zone -> {
+
+            if (zone.getRobotId() != null) {
+                robotRepository.findByRobotKey(zone.getRobotId())
+                        .ifPresent(robot -> {
+                            robot.setUsageStatus(Robot.UsageStatus.AVAILABLE);
+                            robotRepository.save(robot);
+                        });
+            }
+
+            zone.setStatus(Zone.ZoneStatus.COMPLETED);
+            zone.setOperator(null);
+            zone.setRobotId(null);
+
+            return ResponseEntity.ok(zoneRepository.save(zone));
+
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/zones/{zoneId}/abort")
+    @Transactional
+    public ResponseEntity<?> abortZone(@PathVariable Long zoneId) {
+
+        return zoneRepository.findById(zoneId).map(zone -> {
+
+            if (zone.getRobotId() != null) {
+                robotRepository.findByRobotKey(zone.getRobotId())
+                        .ifPresent(robot -> {
+                            robot.setUsageStatus(Robot.UsageStatus.AVAILABLE);
+                            robotRepository.save(robot);
+                        });
+            }
+
+            zone.setStatus(Zone.ZoneStatus.ABORTED);
+            zone.setOperator(null);
+            zone.setRobotId(null);
+
+            return ResponseEntity.ok(zoneRepository.save(zone));
+
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+
 }

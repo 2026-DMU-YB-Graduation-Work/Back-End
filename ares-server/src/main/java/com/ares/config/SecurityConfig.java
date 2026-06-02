@@ -38,6 +38,8 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/missions/active-zone/**").permitAll()
+
                         .requestMatchers("/api/auth/**", "/ws/**", "/api/robots/**").permitAll()
                         // 미션 관련 API 전면 허용
                         .requestMatchers("/api/missions", "/api/missions/**").permitAll()

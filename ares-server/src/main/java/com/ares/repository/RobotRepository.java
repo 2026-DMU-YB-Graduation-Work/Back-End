@@ -10,4 +10,5 @@ import java.util.Optional;
 public interface RobotRepository extends JpaRepository<Robot, Long> {
     Optional<Robot> findByRobotKey(String robotKey);
     boolean existsByRobotKey(String robotKey);
+    boolean existsByRobotKeyAndUsageStatus(String robotKey, Robot.UsageStatus usageStatus);
 }

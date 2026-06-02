@@ -21,6 +21,10 @@ public class Robot {
     @Enumerated(EnumType.STRING)
     private RobotStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "usage_status")
+    private UsageStatus usageStatus;
+
 //    private String gaitMode;
 // WALK / TURN / STOP / IDLE
 
@@ -31,5 +35,9 @@ public class Robot {
 
     public enum RobotStatus {
         ONLINE, OFFLINE, ERROR
+    }
+
+    public enum UsageStatus {
+        AVAILABLE, IN_USE
     }
 }

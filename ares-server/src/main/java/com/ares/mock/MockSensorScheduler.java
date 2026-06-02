@@ -74,9 +74,8 @@ public class MockSensorScheduler {
                         .build()));
 
         // 3. 💡 리팩토링된 Mission 엔티티 필드에 맞춰 가상 미션 데이터 빌드
-        Mission mission = missionRepository.findByRobotAndStatus(robot, Mission.MissionStatus.IN_PROGRESS)
+        Mission mission = missionRepository.findTopByStatusOrderByIdDesc(Mission.MissionStatus.IN_PROGRESS)
                 .orElseGet(() -> missionRepository.save(Mission.builder()
-                        .robot(robot)    // nullable = false 만족
                         .user(admin)     // nullable = false 만족
                         .sido("서울특별시")
                         .sigungu("구로구")
