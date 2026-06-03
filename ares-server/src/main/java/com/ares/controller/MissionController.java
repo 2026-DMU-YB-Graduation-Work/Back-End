@@ -77,6 +77,19 @@ public class MissionController {
         return ResponseEntity.ok(mission);
     }
 
+    @DeleteMapping("/{missionId}")
+    @Transactional
+    public ResponseEntity<?> deleteMission(@PathVariable Long missionId) {
+
+        return missionRepository.findById(missionId)
+                .map(mission -> {
+
+                    missionRepository.delete(mission);
+
+                    return ResponseEntity.ok("미션이 삭제되었습니다.");
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
 
     @PostMapping("/{missionId}/zones")
     @Transactional
