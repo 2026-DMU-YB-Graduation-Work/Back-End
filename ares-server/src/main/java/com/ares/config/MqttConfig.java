@@ -13,7 +13,9 @@ import org.springframework.integration.mqtt.outbound.MqttPahoMessageHandler;
 import org.springframework.integration.mqtt.support.DefaultPahoMessageConverter;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Configuration
 public class MqttConfig {
 
@@ -74,6 +76,14 @@ public class MqttConfig {
      */
     @Bean
     public MqttPahoMessageDrivenChannelAdapter mqttInboundAdapter() {
+        log.info(
+                "MQTT 구독 설정 | broker: {} | clientId: {}-sub | topics: [{}, {}, {}]",
+                brokerUrl,
+                clientId,
+                sensorTopic,
+                alertTopic,
+                statusTopic
+        );
         MqttPahoMessageDrivenChannelAdapter adapter =
                 new MqttPahoMessageDrivenChannelAdapter(
                         clientId + "-sub",

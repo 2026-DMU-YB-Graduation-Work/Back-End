@@ -1,5 +1,6 @@
 package com.ares.domain.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
 import java.time.LocalDateTime;
 
@@ -12,6 +13,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class SensorBroadcastDto {
 
     private String robotId;
@@ -32,13 +34,9 @@ public class SensorBroadcastDto {
 
     // 거리 센서
     private Integer frontDistance;
-//    private Integer leftDistance;
-//    private Integer rightDistance;
 
     // 탐지 센서
-//    private Double thermalMaxTemp;
     private GasPayload gas;
-//    private Double soundLevel;
     @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
     public static class GasPayload {
         private Double level;

@@ -28,12 +28,16 @@ public class SensorService {
     private final MissionRepository missionRepository;
     private final SurvivorService survivorService;
     private final WebSocketPublisher webSocketPublisher;
+    private final SensorRealtimeStore realtimeStore;
 
     @Transactional
     public void process(SensorDataDto dto) {
+        SensorBroadcastDto broadcastDto = toBroadcastDto(dto);
+        realtimeStore.update(broadcastDto);
+        webSocketPublisher.broadcastSensor(broadcastDto);
+
         Mission mission = resolveMission(dto.getMissionId());
 
-        // ⚠️ 기존 코드 버그: 변수명 'log'가 @Slf4j 필드와 충돌 → 'sensorLog'로 수정
         SensorLog sensorLog = toEntity(dto, mission);
         sensorLogRepository.save(sensorLog);
 
@@ -43,8 +47,6 @@ public class SensorService {
             survivorService.autoMarkFromSensor(dto);
         }
         */
-
-        webSocketPublisher.broadcastSensor(toBroadcastDto(dto));
     }
 
     private Mission resolveMission(Long missionId) {
@@ -66,16 +68,11 @@ public class SensorService {
                 .timestamp(ts)
                 // 위치는 프론트에서 dead reckoning으로 계산하므로 저장 안 함
                 .frontDistance(dto.getDistance() != null ? dto.getDistance().getFront() : null)
-//                .leftDistance(dto.getDistance() != null ? dto.getDistance().getLeft() : null)
-//                .rightDistance(dto.getDistance() != null ? dto.getDistance().getRight() : null)
-//                .thermalMaxTemp(dto.getThermal() != null ? dto.getThermal().getMaxTemp() : null)
                 .posX(dto.getPosition() != null ? dto.getPosition().getPosX() : null)
                 .posY(dto.getPosition() != null ? dto.getPosition().getPosY() : null)
                 .heading(dto.getPosition() != null ? dto.getPosition().getHeading() : null)
                 .speed(dto.getGyro() != null ? dto.getGyro().getSpeed() : null)
                 .gasLevel(dto.getGas() != null ? dto.getGas().getLevel() : null)
-//                .soundLevel(dto.getSound() != null ? dto.getSound().getLevel() : null)
-//                .survivalRate(getSurvivalRate(dto))
                 .temperature(dto.getEnvironment() != null ? dto.getEnvironment().getTemperature() : null)
                 .humidity(dto.getEnvironment() != null ? dto.getEnvironment().getHumidity() : null)
                 .build();
@@ -95,11 +92,6 @@ public class SensorService {
                 .accelY(dto.getGyro() != null ? dto.getGyro().getAccelY() : null)
                 .speed(dto.getGyro() != null ? dto.getGyro().getSpeed() : null)
                 .frontDistance(frontDist)
-//                .leftDistance(dto.getDistance() != null ? dto.getDistance().getLeft() : null)
-//                .rightDistance(dto.getDistance() != null ? dto.getDistance().getRight() : null)
-//                .thermalMaxTemp(dto.getThermal() != null ? dto.getThermal().getMaxTemp() : null)
-//                .gasLevel(dto.getGas() != null ? dto.getGas().getLevel() : null)
-//                .soundLevel(dto.getSound() != null ? dto.getSound().getLevel() : null)
                 .gas(dto.getGas() != null ?
                         SensorBroadcastDto.GasPayload.builder()
                                 .level(dto.getGas().getLevel())
@@ -119,8 +111,8 @@ public class SensorService {
                 .build();
     }
 
-    private double getSurvivalRate(SensorDataDto dto) {
-        if (dto.getAi() == null || dto.getAi().getSurvivalRate() == null) return 0.0;
+    private Double getSurvivalRate(SensorDataDto dto) {
+        if (dto.getAi() == null) return null;
         return dto.getAi().getSurvivalRate();
     }
 }

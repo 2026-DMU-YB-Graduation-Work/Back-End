@@ -2,7 +2,7 @@ spring:
     datasource:
       url: jdbc:mysql://localhost:3306/ares_db?serverTimezone=Asia/Seoul
       username: root          # 본인의 MySQL ID
-      password: dongyang     # 본인의 MySQL PW
+      password: 1234     # 본인의 MySQL PW
       driver-class-name: com.mysql.cj.jdbc.Driver
     jpa:
       hibernate:
@@ -14,8 +14,8 @@ spring:
           dialect: org.hibernate.dialect.MySQL8Dialect
 
 mqtt:
-  broker-url: tcp://localhost:1883
-  client-id: hexapod-spring-server
+  broker-url: ${ARES_MQTT_BROKER_URL:tcp://localhost:1883}
+  client-id: ${ARES_MQTT_CLIENT_ID:hexapod-spring-server}
   username:
   password:
   topics:
@@ -32,7 +32,7 @@ mock:
 
 logging:
   level:
-    com.hexapod: INFO
+    com.ares: INFO
 
 jwt:
   secret: hexapod-secret-key-must-be-at-least-256-bits-long-for-hs256

@@ -66,8 +66,6 @@ public class MockDataFactory {
         // 거리 센서
         SensorDataDto.DistancePayload dist = new SensorDataDto.DistancePayload();
         dist.setFront(simulateDistance(80));
-//        dist.setLeft(simulateDistance(150));
-//        dist.setRight(simulateDistance(150));
         dto.setDistance(dist);
 
         // 온습도 센서
@@ -79,10 +77,6 @@ public class MockDataFactory {
         SensorDataDto.GasPayload gas = new SensorDataDto.GasPayload();
         gas.setLevel(10.0 + random.nextDouble() * 10.0);
         dto.setGas(gas);
-
-//        SensorDataDto.SoundPayload sound = new SensorDataDto.SoundPayload();
-//        sound.setLevel(40.0 + random.nextDouble() * 15.0);
-//        dto.setSound(sound);
 
         SensorDataDto.AiPayload ai = new SensorDataDto.AiPayload();
         ai.setSurvivalRate(0.05 + random.nextDouble() * 0.20);

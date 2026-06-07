@@ -40,7 +40,17 @@ public class MqttSubscriber {
 
         try {
             if (topic.endsWith("/sensors")) {
-                sensorService.process(objectMapper.readValue(payload, SensorDataDto.class));
+                SensorDataDto sensorData = objectMapper.readValue(payload, SensorDataDto.class);
+                String topicRobotId = extractRobotId(topic);
+                if (!topicRobotId.equals(sensorData.getRobotId())) {
+                    log.warn(
+                            "센서 robotId 보정 | payload: {} | topic: {}",
+                            sensorData.getRobotId(),
+                            topicRobotId
+                    );
+                    sensorData.setRobotId(topicRobotId);
+                }
+                sensorService.process(sensorData);
             } else if (topic.endsWith("/alert")) {
                 survivorService.mark(objectMapper.readValue(payload, AlertDto.class));
             } else if (topic.endsWith("/status")) {
