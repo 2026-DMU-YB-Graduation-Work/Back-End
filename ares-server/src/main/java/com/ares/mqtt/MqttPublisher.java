@@ -16,13 +16,7 @@ public class MqttPublisher {
     private final MessageChannel mqttOutboundChannel;
     private final ObjectMapper objectMapper;
 
-    /**
-     * 특정 로봇에 명령 전송
-     * 토픽: hexapod/{robotId}/command
-     *
-     * @param robotId 로봇 식별자 (ex: "robot-01")
-     * @param payload 전송할 객체 (JSON 직렬화됨)
-     */
+
     public void publish(String robotId, Object payload) {
         try {
             String topic = "hexapod/" + robotId + "/command";

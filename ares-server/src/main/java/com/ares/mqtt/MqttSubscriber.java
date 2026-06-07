@@ -35,12 +35,22 @@ public class MqttSubscriber {
         String topic = (String) message.getHeaders().get(MqttHeaders.RECEIVED_TOPIC);
         String payload = (String) message.getPayload();
 
-        log.debug("MQTT 수신 | topic: {} | payload: {}", topic, payload);
+        log.info("MQTT 수신 | topic: {} | payload: {}", topic, payload);
         if (topic == null) return;
 
         try {
             if (topic.endsWith("/sensors")) {
-                sensorService.process(objectMapper.readValue(payload, SensorDataDto.class));
+                SensorDataDto sensorData = objectMapper.readValue(payload, SensorDataDto.class);
+                String topicRobotId = extractRobotId(topic);
+                if (!topicRobotId.equals(sensorData.getRobotId())) {
+                    log.warn(
+                            "센서 robotId 보정 | payload: {} | topic: {}",
+                            sensorData.getRobotId(),
+                            topicRobotId
+                    );
+                    sensorData.setRobotId(topicRobotId);
+                }
+                sensorService.process(sensorData);
             } else if (topic.endsWith("/alert")) {
                 survivorService.mark(objectMapper.readValue(payload, AlertDto.class));
             } else if (topic.endsWith("/status")) {
@@ -55,12 +65,9 @@ public class MqttSubscriber {
         try {
             JsonNode node = objectMapper.readTree(payload);
             robotRepository.findByRobotKey(robotId).ifPresent(robot -> {
-                if (node.has("battery"))   robot.setBatteryLevel(node.get("battery").asInt());
-                if (node.has("gaitMode"))  robot.setGaitMode(node.get("gaitMode").asText());
                 if (node.has("status"))    robot.setStatus(Robot.RobotStatus.valueOf(node.get("status").asText()));
                 robot.setLastSeenAt(LocalDateTime.now());
                 robotRepository.save(robot);
-                log.info("로봇 상태 업데이트 | robotId: {} | battery: {}%", robotId, robot.getBatteryLevel());
             });
         } catch (Exception e) {
             log.error("상태 업데이트 실패 | robotId: {}", robotId, e);

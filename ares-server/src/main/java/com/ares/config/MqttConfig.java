@@ -14,7 +14,9 @@ import org.springframework.integration.mqtt.outbound.MqttPahoMessageHandler;
 import org.springframework.integration.mqtt.support.DefaultPahoMessageConverter;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Configuration
 public class MqttConfig {
 
@@ -39,9 +41,6 @@ public class MqttConfig {
     @Value("${mqtt.topics.status}")
     private String statusTopic;
 
-    // ──────────────────────────────────────────────
-    // 공통: MQTT 클라이언트 팩토리 (인증 + 재연결 설정)
-    // ──────────────────────────────────────────────
     @Bean
     public MqttPahoClientFactory mqttClientFactory() {
         DefaultMqttPahoClientFactory factory = new DefaultMqttPahoClientFactory();
@@ -62,10 +61,6 @@ public class MqttConfig {
         return factory;
     }
 
-    // ──────────────────────────────────────────────
-    // INBOUND: 라즈베리파이 → Spring
-    // 구독 토픽: sensors, alert, status
-    // ──────────────────────────────────────────────
 
     /**
      * 수신 메시지가 흘러들어오는 채널
@@ -83,6 +78,14 @@ public class MqttConfig {
     @Bean
     @ConditionalOnProperty(name = "mock.enabled", havingValue = "false", matchIfMissing = true)
     public MqttPahoMessageDrivenChannelAdapter mqttInboundAdapter() {
+        log.info(
+                "MQTT 구독 설정 | broker: {} | clientId: {}-sub | topics: [{}, {}, {}]",
+                brokerUrl,
+                clientId,
+                sensorTopic,
+                alertTopic,
+                statusTopic
+        );
         MqttPahoMessageDrivenChannelAdapter adapter =
                 new MqttPahoMessageDrivenChannelAdapter(
                         clientId + "-sub",
@@ -98,10 +101,6 @@ public class MqttConfig {
         adapter.setOutputChannel(mqttInboundChannel());
         return adapter;
     }
-
-    // ──────────────────────────────────────────────
-    // OUTBOUND: Spring → 라즈베리파이 (로봇 제어 명령)
-    // ──────────────────────────────────────────────
 
     @Bean
     public MessageChannel mqttOutboundChannel() {

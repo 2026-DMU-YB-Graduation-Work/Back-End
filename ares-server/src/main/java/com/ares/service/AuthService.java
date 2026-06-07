@@ -5,13 +5,17 @@ import com.ares.domain.entity.User;
 import com.ares.repository.UserRepository;
 import com.ares.security.JwtProvider;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import com.ares.domain.entity.User.UserStatus;
 
 import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
+
+@Profile("!test")
 public class AuthService {
 
     private final UserRepository userRepository;
@@ -27,6 +31,11 @@ public class AuthService {
             throw new IllegalArgumentException("비밀번호가 올바르지 않습니다.");
         }
 
+        if (user.getStatus() == UserStatus.PENDING) {
+            throw new IllegalArgumentException("시스템 관리자의 가입 승인을 대기 중입니다.");
+        } else if (user.getStatus() == UserStatus.REJECTED) {
+            throw new IllegalArgumentException("가입 신청이 거절된 계정입니다. 관리자에게 문의하세요.");
+        }
         String token = jwtProvider.generate(user.getUsername(), user.getRole().name());
 
         return AuthDto.LoginResponse.builder()
@@ -54,6 +63,7 @@ public class AuthService {
                 .username(req.getUsername())
                 .password(passwordEncoder.encode(req.getPassword()))
                 .role(role)
+                .status(UserStatus.PENDING)
                 .createdAt(LocalDateTime.now())
                 .build());
     }

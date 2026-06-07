@@ -21,7 +21,12 @@ public class WebSocketPublisher {
     public void broadcastSensor(SensorBroadcastDto dto) {
         String destination = "/topic/sensors/" + dto.getRobotId();
         messaging.convertAndSend(destination, dto);
-        log.debug("WebSocket 브로드캐스트 | dest: {}", destination);
+        messaging.convertAndSend("/topic/sensors", dto);
+        log.info(
+                "WebSocket 센서 브로드캐스트 | robotId: {} | destinations: {}, /topic/sensors",
+                dto.getRobotId(),
+                destination
+        );
     }
 
     /**

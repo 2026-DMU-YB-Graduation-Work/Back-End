@@ -3,6 +3,7 @@ package com.ares.controller;
 import com.ares.domain.dto.AuthDto;
 import com.ares.service.AuthService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,6 +13,8 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
 @CrossOrigin(origins = "*")
+
+@Profile("!test")
 public class AuthController {
 
     private final AuthService authService;
@@ -31,9 +34,10 @@ public class AuthController {
     public ResponseEntity<?> register(@RequestBody AuthDto.RegisterRequest req) {
         try {
             authService.register(req);
-            return ResponseEntity.ok(Map.of("message", "회원가입 성공"));
+            return ResponseEntity.ok(Map.of("message", "회원가입 신청 성공! 시스템 관리자의 승인 후 로그인이 가능합니다."));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
+
     }
 }

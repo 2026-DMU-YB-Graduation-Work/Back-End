@@ -34,17 +34,17 @@ public class AlertDto {
     private Long missionId;
     private Long timestamp;
 
-    private Double lat;
-    private Double lng;
+    private Double posX;      // lat 대신 변경
+    private Double posY;      // lng 대신 변경
+    private Double heading;   // 감지 당시 방향 추가
     private Double survivalRate;
-    private String snapshotUrl;
 
-    private TriggerPayload triggers;
-
-    @Getter @Setter @NoArgsConstructor
-    public static class TriggerPayload {
-        private Boolean camera;
-        private Boolean thermal;
-        private Boolean sound;
-    }
+//    private TriggerPayload triggers;
+//
+//    @Getter @Setter @NoArgsConstructor
+//    public static class TriggerPayload {
+//        private Boolean camera;
+//        private Boolean thermal;
+//        private Boolean sound;
+//    }
 }

@@ -1,5 +1,6 @@
 package com.ares.domain.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
 import java.time.LocalDateTime;
 
@@ -8,8 +9,11 @@ import java.time.LocalDateTime;
  * 라즈베리파이 DTO를 그대로 넘기지 않고 정제된 형태로 변환
  */
 @Getter
+@Setter
 @Builder
+@NoArgsConstructor
 @AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class SensorBroadcastDto {
 
     private String robotId;
@@ -24,19 +28,31 @@ public class SensorBroadcastDto {
     private Double accelY;
     private Double speed;       // 추정 속력 (m/s)
 
+    //위치 & 습도
+    private Double temperature;
+    private Double humidity;
+
     // 거리 센서
     private Integer frontDistance;
-    private Integer leftDistance;
-    private Integer rightDistance;
 
     // 탐지 센서
-    private Double thermalMaxTemp;
-    private Double gasLevel;
-    private Double soundLevel;
-
+    private GasPayload gas;
+    @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+    public static class GasPayload {
+        private Double level;
+    }
     // AI
     private Double survivalRate;
 
     // 장애물 경고
     private Boolean obstacleWarning;
+
+    private PositionPayload position;
+
+    @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder // 빌더 추가
+    public static class PositionPayload {
+        private Double posX;
+        private Double posY;
+        private Double heading;
+    }
 }

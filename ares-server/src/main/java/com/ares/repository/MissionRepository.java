@@ -11,8 +11,5 @@ import java.util.Optional;
 @Repository
 public interface MissionRepository extends JpaRepository<Mission, Long> {
 
-    // Robot 엔티티 직접 참조 (robotKey 기준)
-    Optional<Mission> findByRobotAndStatus(Robot robot, Mission.MissionStatus status);
-
-    List<Mission> findByRobotOrderByStartedAtDesc(Robot robot);
+    Optional<Mission> findTopByStatusOrderByIdDesc(Mission.MissionStatus status);
 }

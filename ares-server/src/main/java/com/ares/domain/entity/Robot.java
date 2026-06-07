@@ -18,17 +18,26 @@ public class Robot {
     @Column(nullable = false, unique = true)
     private String robotKey;        // "robot-01" 같은 식별 문자열 (MQTT topic의 robotId)
 
-    private String name;
-
     @Enumerated(EnumType.STRING)
     private RobotStatus status;
 
-    private Integer batteryLevel;   // 0~100 (%)
-    private String gaitMode;        // WALK / TURN / STOP / IDLE
+    @Enumerated(EnumType.STRING)
+    @Column(name = "usage_status")
+    private UsageStatus usageStatus;
+
+//    private String gaitMode;
+// WALK / TURN / STOP / IDLE
 
     private LocalDateTime lastSeenAt;
 
+    //로봇 생성 시간 추가
+    private LocalDateTime createdAt;
+
     public enum RobotStatus {
         ONLINE, OFFLINE, ERROR
+    }
+
+    public enum UsageStatus {
+        AVAILABLE, IN_USE
     }
 }
