@@ -18,7 +18,11 @@ public class SensorBroadcastDto {
 
     private String robotId;
     private Long missionId;
+    /** Device measurement time kept for backwards-compatible clients. */
     private LocalDateTime timestamp;
+    /** Device measurement time and backend receipt time as epoch milliseconds. */
+    private Long measuredAt;
+    private Long receivedAt;
 
     // 자이로 원시값
     private Double gyroX;
@@ -40,10 +44,8 @@ public class SensorBroadcastDto {
     @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
     public static class GasPayload {
         private Double level;
+        private String unit;
     }
-    // AI
-    private Double survivalRate;
-
     // 장애물 경고
     private Boolean obstacleWarning;
 

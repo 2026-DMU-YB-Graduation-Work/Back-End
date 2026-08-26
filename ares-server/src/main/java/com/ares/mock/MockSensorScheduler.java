@@ -6,22 +6,25 @@ import com.ares.domain.dto.SensorDataDto;
 import com.ares.domain.entity.Mission;
 import com.ares.domain.entity.Robot;
 import com.ares.domain.entity.User;
+import com.ares.domain.entity.Zone;
 import com.ares.repository.MissionRepository;
 import com.ares.repository.RobotRepository;
 import com.ares.repository.UserRepository;
+import com.ares.repository.ZoneRepository;
 import com.ares.service.SensorService;
 import com.ares.service.SurvivorService;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.util.Random;
+import java.util.UUID;
 
 /**
  * mock.enabled=true 일 때만 활성화
@@ -29,7 +32,7 @@ import java.util.Random;
  */
 @Slf4j
 @Component
-@EnableScheduling
+@Profile("!test")
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "mock.enabled", havingValue = "true")
 public class MockSensorScheduler {
@@ -41,6 +44,7 @@ public class MockSensorScheduler {
     private final RobotRepository robotRepository;
     private final MissionRepository missionRepository;
     private final UserRepository userRepository;
+    private final ZoneRepository zoneRepository;
     private final PasswordEncoder passwordEncoder;
 
     private final Random random = new Random();
@@ -53,15 +57,18 @@ public class MockSensorScheduler {
     @PostConstruct
     public void init() {
         // 1. 기본 admin 계정 확인 및 생성 순서 조정 (아래 중복 체크 제거 및 최적화)
-        User admin = userRepository.findByUsername("admin")
+        User admin = userRepository.findByUsername("__mock_admin__")
                 .orElseGet(() -> {
                     User newAdmin = userRepository.save(User.builder()
-                            .username("admin")
-                            .password(passwordEncoder.encode("admin1234"))
+                            .username("__mock_admin__")
+                            .name("Mock Administrator")
+                            .password(passwordEncoder.encode(UUID.randomUUID().toString()))
                             .role(User.Role.ADMIN)
+                            .status(User.UserStatus.APPROVED)
                             .createdAt(LocalDateTime.now())
+                            .approvedAt(LocalDateTime.now())
                             .build());
-                    log.info("✅ 기본 admin 계정 생성 완료 (admin / admin1234)");
+                    log.info("Mock 전용 미션 소유자 계정 생성 완료");
                     return newAdmin;
                 });
 
@@ -69,7 +76,9 @@ public class MockSensorScheduler {
         Robot robot = robotRepository.findByRobotKey(props.getRobotId())
                 .orElseGet(() -> robotRepository.save(Robot.builder()
                         .robotKey(props.getRobotId())
+                        .videoUrl("http://127.0.0.1:5000/video_feed")
                         .status(Robot.RobotStatus.ONLINE)
+                        .usageStatus(Robot.UsageStatus.AVAILABLE)
                         .createdAt(LocalDateTime.now())
                         .build()));
 
@@ -86,6 +95,20 @@ public class MockSensorScheduler {
                         .build()));
 
         missionId = mission.getId();
+
+        zoneRepository.findTopByRobotIdAndStatusOrderByIdDesc(
+                robot.getRobotKey(), Zone.ZoneStatus.RUNNING)
+                .orElseGet(() -> zoneRepository.save(Zone.builder()
+                        .mission(mission)
+                        .zoneName("MOCK-ZONE")
+                        .operator(admin.getUsername())
+                        .robotId(robot.getRobotKey())
+                        .status(Zone.ZoneStatus.RUNNING)
+                        .build()));
+        robot.setUsageStatus(Robot.UsageStatus.IN_USE);
+        robot.setStatus(Robot.RobotStatus.ONLINE);
+        robot.setLastSeenAt(LocalDateTime.now());
+        robotRepository.save(robot);
         log.info("✅ Mock 미션 준비 완료 | missionId: {}, 할당 로봇: {}", missionId, robot.getRobotKey());
     }
 
@@ -99,7 +122,7 @@ public class MockSensorScheduler {
             SensorDataDto sensorDto = factory.nextSensorData(props.getRobotId(), missionId);
 
             // 생존자 감지 이벤트 확률적 발생
-            if (random.nextDouble() < props.getSurvivorRate()) {
+            if (random.nextDouble() < props.getDetectionProbability()) {
                 AlertDto alertDto = factory.createSurvivorAlert(props.getRobotId(), missionId, sensorDto);
                 survivorService.mark(alertDto);
             }

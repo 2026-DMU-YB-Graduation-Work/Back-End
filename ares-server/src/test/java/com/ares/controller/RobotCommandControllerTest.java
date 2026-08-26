@@ -1,0 +1,131 @@
+package com.ares.controller;
+
+import com.ares.domain.entity.Zone;
+import com.ares.mqtt.MqttPublisher;
+import com.ares.service.RobotCommandService;
+import com.ares.service.RobotControlLeaseService;
+import com.ares.domain.entity.Robot;
+import com.ares.repository.RobotRepository;
+import com.ares.repository.ZoneRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class RobotCommandControllerTest {
+
+    @Test
+    void rejectsFractionalIssuedAt() {
+        MqttPublisher publisher = mock(MqttPublisher.class);
+        RobotRepository robots = mock(RobotRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        RobotControlLeaseService leases = new RobotControlLeaseService();
+        RobotCommandController controller = new RobotCommandController(
+                new RobotCommandService(publisher, leases), robots, zones, leases);
+        var auth = new UsernamePasswordAuthenticationToken(
+                "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
+        when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
+                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE).build()));
+        when(zones.existsByRobotIdAndOperatorAndStatus(
+                "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
+
+        ResponseEntity<?> response = controller.sendMoveCommand(
+                "robot-01", Map.of("gait", "WALK", "issuedAt", 1.5,
+                        "controlSession", "session-one"), auth);
+
+        assertEquals(400, response.getStatusCode().value());
+    }
+
+    @Test
+    void rejectsDelayedCommandAfterNewerCommandWasPublished() {
+        MqttPublisher publisher = mock(MqttPublisher.class);
+        RobotRepository robots = mock(RobotRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        RobotControlLeaseService leases = new RobotControlLeaseService();
+        RobotCommandController controller = new RobotCommandController(
+                new RobotCommandService(publisher, leases), robots, zones, leases);
+        var auth = new UsernamePasswordAuthenticationToken(
+                "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
+
+        when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
+                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE).build()));
+        when(zones.existsByRobotIdAndOperatorAndStatus(
+                "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
+        when(publisher.publish(eq("robot-01"), any())).thenReturn(true);
+
+        long now = System.currentTimeMillis();
+        ResponseEntity<?> first = controller.sendMoveCommand(
+                "robot-01", Map.of("gait", "WALK", "issuedAt", now,
+                        "controlSession", "session-one"), auth);
+        ResponseEntity<?> stale = controller.sendMoveCommand(
+                "robot-01", Map.of("gait", "WALK", "issuedAt", now - 1,
+                        "controlSession", "session-one"), auth);
+
+        assertEquals(200, first.getStatusCode().value());
+        assertEquals(409, stale.getStatusCode().value());
+        verify(publisher, times(1)).publish(eq("robot-01"), any());
+    }
+
+    @Test
+    void rejectsMovementFromSecondBrowserTabWhileLeaseIsActive() {
+        MqttPublisher publisher = mock(MqttPublisher.class);
+        RobotRepository robots = mock(RobotRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        RobotControlLeaseService leases = new RobotControlLeaseService();
+        RobotCommandController controller = new RobotCommandController(
+                new RobotCommandService(publisher, leases), robots, zones, leases);
+        var auth = new UsernamePasswordAuthenticationToken(
+                "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
+        when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
+                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE).build()));
+        when(zones.existsByRobotIdAndOperatorAndStatus(
+                "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
+        when(publisher.publish(eq("robot-01"), any())).thenReturn(true);
+
+        long now = System.currentTimeMillis();
+        ResponseEntity<?> firstTab = controller.sendMoveCommand(
+                "robot-01", Map.of("gait", "WALK", "issuedAt", now,
+                        "controlSession", "first-tab-session"), auth);
+        ResponseEntity<?> secondTab = controller.sendMoveCommand(
+                "robot-01", Map.of("gait", "TURN_LEFT", "issuedAt", now + 1,
+                        "controlSession", "second-tab-session"), auth);
+
+        assertEquals(200, firstTab.getStatusCode().value());
+        assertEquals(409, secondTab.getStatusCode().value());
+        verify(publisher, times(1)).publish(eq("robot-01"), any());
+    }
+
+    @Test
+    void rejectsMovementWhenAssignedRobotIsOffline() {
+        MqttPublisher publisher = mock(MqttPublisher.class);
+        RobotRepository robots = mock(RobotRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        RobotControlLeaseService leases = new RobotControlLeaseService();
+        RobotCommandController controller = new RobotCommandController(
+                new RobotCommandService(publisher, leases), robots, zones, leases);
+        var auth = new UsernamePasswordAuthenticationToken(
+                "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
+        when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
+                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.OFFLINE).build()));
+        when(zones.existsByRobotIdAndOperatorAndStatus(
+                "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
+
+        ResponseEntity<?> response = controller.sendMoveCommand(
+                "robot-01", Map.of("gait", "WALK", "issuedAt", System.currentTimeMillis(),
+                        "controlSession", "session-one"), auth);
+
+        assertEquals(409, response.getStatusCode().value());
+        verify(publisher, times(0)).publish(eq("robot-01"), any());
+    }
+}

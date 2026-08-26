@@ -9,17 +9,28 @@ import org.springframework.messaging.MessageChannel;
 import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class MqttIntegrationTest {
 
     @Test
+    void rejectsRobotIdThatCanInjectMqttTopic() {
+        MqttPublisher publisher = new MqttPublisher(mock(MessageChannel.class), new ObjectMapper());
+        assertFalse(publisher.publish("robot/+/command", Map.of("action", "forward")));
+    }
+
+    @Test
     void publishesCommandAsJsonToRobotTopic() {
         MessageChannel channel = mock(MessageChannel.class);
+        when(channel.send(any(Message.class))).thenReturn(true);
         MqttPublisher publisher = new MqttPublisher(channel, new ObjectMapper());
 
-        publisher.publish("ARES-TEST", Map.of("action", "forward"));
+        assertTrue(publisher.publish("ARES-TEST", Map.of("action", "forward")));
 
         verify(channel).send(argThat(message -> isExpectedCommand(message)));
     }

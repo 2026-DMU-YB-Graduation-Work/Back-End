@@ -26,4 +26,6 @@ public interface SensorLogRepository extends JpaRepository<SensorLog, Long> {
 
     // 최근 1개 (현재 상태)
     SensorLog findTopByMissionIdOrderByTimestampDesc(Long missionId);
+
+    void deleteByMissionId(Long missionId);
 }

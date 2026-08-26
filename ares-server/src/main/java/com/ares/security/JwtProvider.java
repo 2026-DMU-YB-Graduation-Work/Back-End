@@ -46,6 +46,10 @@ public class JwtProvider {
         return getClaims(token).get("role", String.class);
     }
 
+    public long getExpirationMs() {
+        return expirationMs;
+    }
+
     /** 유효성 검사 */
     public boolean validate(String token) {
         try {

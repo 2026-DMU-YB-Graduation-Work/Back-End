@@ -21,7 +21,11 @@ public class RobotResponseDto {
     public RobotResponseDto(Robot robot) {
         this.id = robot.getId();
         this.robotKey = robot.getRobotKey();
-        this.status = robot.getStatus() == Robot.RobotStatus.ONLINE ? "온라인" : "오프라인";
+        this.status = robot.getStatus() == null ? "오프라인" : switch (robot.getStatus()) {
+            case ONLINE -> "온라인";
+            case ERROR -> "오류";
+            case OFFLINE -> "오프라인";
+        };
 
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
         this.lastSeenAt = robot.getLastSeenAt() != null ? robot.getLastSeenAt().format(formatter) : "-";

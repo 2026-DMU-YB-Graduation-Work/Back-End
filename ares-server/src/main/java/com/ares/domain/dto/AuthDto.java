@@ -14,7 +14,9 @@ public class AuthDto {
     public static class RegisterRequest {
         private String username;
         private String password;
-        private String role;    // "ADMIN" or "OPERATOR"
+        private String passwordCheck;
+        private String name;
+        private String phone;
     }
 
     @Getter @Builder

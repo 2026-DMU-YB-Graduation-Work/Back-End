@@ -2,6 +2,7 @@ package com.ares.domain.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.time.LocalDateTime;
 
 @Entity
@@ -19,13 +20,24 @@ public class User {
     private String username;
 
     @Column(nullable = false)
+    @JsonIgnore
     private String password;       // BCrypt 암호화 저장
 
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @Column(length = 30)
+    private String phone;
+
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private Role role;
 
     private LocalDateTime createdAt;
     private LocalDateTime approvedAt;
+
+    @Column(length = 500)
+    private String rejectionReason;
 
     public enum Role {
         ADMIN, OPERATOR

@@ -19,7 +19,6 @@ public class SensorDataDto {
     private GyroPayload gyro;
     private DistancePayload distance;
     private GasPayload gas;
-    private AiPayload ai;
 
     //온도 & 습도
     @JsonAlias("dht11")
@@ -47,6 +46,7 @@ public class SensorDataDto {
     @Getter @Setter @NoArgsConstructor
     public static class DistancePayload {
         private Integer front;
+        private String unit;
     }
 
 
@@ -57,11 +57,9 @@ public class SensorDataDto {
     }
     @Getter @Setter @NoArgsConstructor
     public static class GasPayload {
+        @JsonAlias("raw")
         private Double level;
+        private String unit;
     }
 
-    @Getter @Setter @NoArgsConstructor
-    public static class AiPayload {
-        private Double survivalRate;
-    }
 }

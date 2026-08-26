@@ -12,7 +12,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/robots")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class RobotController {
 
     private final RobotService robotService;

@@ -22,7 +22,7 @@ public class SensorLog {
     private Mission mission;
 
     // 생존자 탐지 센서
-    private Double gasLevel;            // 가스 농도 (ppm)
+    private Double gasLevel;            // 현재 하드웨어에서는 MQ 센서 ADC 원시값
 
     // 장애물 거리 센서 (cm)
     private Integer frontDistance;
@@ -30,7 +30,9 @@ public class SensorLog {
     // 위치
     private Double heading;             // 진행 방향각 (0~360도)
     private Double speed;
+    @Column(name = "pos_x")
     private Double posX;
+    @Column(name = "pos_y")
     private Double posY;
 
     //온도 & 습도

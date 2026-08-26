@@ -45,6 +45,7 @@ public class Mission {
     private LocalDateTime endedAt;      // null이면 진행 중
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private MissionStatus status;
 
     public enum MissionStatus {
