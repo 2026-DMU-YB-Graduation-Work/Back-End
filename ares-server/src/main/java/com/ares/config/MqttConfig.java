@@ -166,6 +166,9 @@ public class MqttConfig {
         adapter.setCompletionTimeout(5000);
         adapter.setConverter(new DefaultPahoMessageConverter());
         adapter.setQos(1);                          // QoS 1: 최소 1회 전달 보장
+        // Domain/DB processing explicitly acknowledges only after success. A transient
+        // transaction failure therefore remains unacknowledged for broker redelivery.
+        adapter.setManualAcks(true);
         adapter.setOutputChannel(mqttInboundChannel());
         return adapter;
     }

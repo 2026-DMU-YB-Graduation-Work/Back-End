@@ -33,5 +33,27 @@ public class AlertDto {
     private Double posY;
     private Double heading;
     private Double detectionConfidence;
+    /** Optional Jetson metadata. Legacy producers may omit all of these fields. */
+    private String eventId;
+    private String detectedAt;
+    private String objectType;
+    private Boolean estimated;
+    private Boolean positionEstimated;
+    private String locationSource;
+    private String positionSource;
+    private Long positionMeasuredAt;
+    private Integer frameWidth;
+    private Integer frameHeight;
+    private BoundingBox boundingBox;
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    public static class BoundingBox {
+        private Double x;
+        private Double y;
+        private Double width;
+        private Double height;
+    }
 
 }

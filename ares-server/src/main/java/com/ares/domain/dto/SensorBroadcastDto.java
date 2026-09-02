@@ -30,7 +30,28 @@ public class SensorBroadcastDto {
     private Double gyroZ;       // yaw 각속도 (deg/s)
     private Double accelX;
     private Double accelY;
+    private Double accelZ;
     private Double speed;       // 추정 속력 (m/s)
+
+    private PosturePayload posture;
+
+    @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+    public static class PosturePayload {
+        private Double roll;
+        private Double pitch;
+        private String state;
+        private Long sampleAgeMs;
+        private Long sequence;
+        private Double sampleRateHz;
+        private Integer consecutiveFailures;
+        private Boolean compensationEnabled;
+        private String compensationState;
+        private Double compensationScale;
+        private Double appliedRoll;
+        private Double appliedPitch;
+        /** Device epoch timestamp derived from sensor measuredAt - sampleAgeMs. */
+        private Long measuredAt;
+    }
 
     //위치 & 습도
     private Double temperature;

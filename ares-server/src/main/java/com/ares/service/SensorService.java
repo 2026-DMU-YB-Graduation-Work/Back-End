@@ -12,10 +12,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -23,6 +26,11 @@ import java.time.ZoneId;
 public class SensorService {
 
     private static final int OBSTACLE_WARN_CM = 20;
+    private static final Set<String> POSTURE_STATES = Set.of(
+            "ACTIVE", "CALIBRATING", "STALE", "FAULT",
+            "INVALID", "DISABLED", "DEGRADED");
+    private static final Set<String> COMPENSATION_STATES = Set.of(
+            "DISABLED", "ACTIVE", "STALE", "INVALID", "DEGRADED");
 
     private final SensorLogRepository sensorLogRepository;
     private final ZoneRepository zoneRepository;
@@ -30,21 +38,55 @@ public class SensorService {
     private final SensorRealtimeStore realtimeStore;
 
     @Transactional
-    public void process(SensorDataDto dto) {
+    public boolean process(SensorDataDto dto) {
         validate(dto);
         Mission mission = resolveMission(dto);
         dto.setMissionId(mission == null ? null : mission.getId());
 
         SensorBroadcastDto broadcastDto = toBroadcastDto(dto);
-        realtimeStore.update(broadcastDto);
-        webSocketPublisher.broadcastSensor(broadcastDto);
-
-        // 배정되지 않은 로봇의 유휴 센서는 실시간 상태만 갱신하고 DB 이력은 쌓지 않는다.
-        if (mission != null) {
-            SensorLog sensorLog = toEntity(dto, mission);
-            sensorLogRepository.save(sensorLog);
+        if (!realtimeStore.isNewerThanLatest(dto.getRobotId(), dto.getTimestamp())) {
+            log.debug("역순 또는 중복 센서 telemetry 폐기 | robotId: {} | measuredAt: {}",
+                    dto.getRobotId(), dto.getTimestamp());
+            return false;
         }
 
+        // 배정되지 않은 로봇의 유휴 센서는 실시간 상태만 갱신하고 DB 이력은 쌓지 않는다.
+        if (mission == null) {
+            return publishRealtime(broadcastDto);
+        }
+
+        SensorLog sensorLog = toEntity(dto, mission);
+        if (sensorLogRepository.existsByRobotIdAndTimestamp(
+                sensorLog.getRobotId(), sensorLog.getTimestamp())) {
+            log.debug("이미 저장된 센서 telemetry 폐기 | robotId: {} | measuredAt: {}",
+                    dto.getRobotId(), dto.getTimestamp());
+            return false;
+        }
+        // Flush before registering publication. A failed insert must not advance the
+        // in-memory watermark, otherwise the broker's QoS retry would be discarded.
+        sensorLogRepository.saveAndFlush(sensorLog);
+        publishAfterCommit(broadcastDto);
+        return true;
+    }
+
+    private void publishAfterCommit(SensorBroadcastDto broadcastDto) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            publishRealtime(broadcastDto);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        publishRealtime(broadcastDto);
+                    }
+                });
+    }
+
+    private boolean publishRealtime(SensorBroadcastDto broadcastDto) {
+        if (!realtimeStore.update(broadcastDto)) return false;
+        webSocketPublisher.broadcastSensor(broadcastDto);
+        return true;
     }
 
     private void validate(SensorDataDto dto) {
@@ -75,7 +117,37 @@ public class SensorService {
             requireRange(dto.getGyro().getGyroZ(), -2_000.0, 2_000.0, "gyroZ");
             requireRange(dto.getGyro().getAccelX(), -200.0, 200.0, "accelX");
             requireRange(dto.getGyro().getAccelY(), -200.0, 200.0, "accelY");
+            requireRange(dto.getGyro().getAccelZ(), -200.0, 200.0, "accelZ");
             requireRange(dto.getGyro().getSpeed(), 0.0, 5.0, "speed");
+        }
+        if (dto.getPosture() != null) {
+            SensorDataDto.PosturePayload posture = dto.getPosture();
+            requireRange(posture.getRoll(), -180.0, 180.0, "posture.roll");
+            requireRange(posture.getPitch(), -180.0, 180.0, "posture.pitch");
+            requireRange(posture.getSampleRateHz(), 1.0, 1_000.0, "posture.sampleRateHz");
+            requireLongRange(posture.getSampleAgeMs(), 0L, 300_000L, "posture.sampleAgeMs");
+            requireLongRange(posture.getSequence(), 0L, 0xffff_ffffL, "posture.sequence");
+            if (posture.getConsecutiveFailures() != null
+                    && (posture.getConsecutiveFailures() < 0
+                    || posture.getConsecutiveFailures() > 1_000_000)) {
+                throw new IllegalArgumentException(
+                        "posture.consecutiveFailures 값이 허용 범위를 벗어났습니다.");
+            }
+            if (posture.getState() != null && !POSTURE_STATES.contains(posture.getState())) {
+                throw new IllegalArgumentException("지원하지 않는 posture.state입니다.");
+            }
+            if (posture.getCompensationState() != null
+                    && !COMPENSATION_STATES.contains(posture.getCompensationState())) {
+                throw new IllegalArgumentException(
+                        "지원하지 않는 posture.compensationState입니다.");
+            }
+            requireRange(posture.getCompensationScale(), 0.0, 1.0,
+                    "posture.compensationScale");
+            requireRange(posture.getAppliedRoll(), -3.0, 3.0,
+                    "posture.appliedRoll");
+            requireRange(posture.getAppliedPitch(), -3.0, 3.0,
+                    "posture.appliedPitch");
+            validateCompensationSnapshot(posture);
         }
         if (dto.getPosition() != null) {
             requireRange(dto.getPosition().getPosX(), -10_000.0, 10_000.0, "posX");
@@ -84,8 +156,47 @@ public class SensorService {
         }
     }
 
+    private void validateCompensationSnapshot(SensorDataDto.PosturePayload posture) {
+        boolean anyPresent = posture.getCompensationEnabled() != null
+                || posture.getCompensationState() != null
+                || posture.getCompensationScale() != null
+                || posture.getAppliedRoll() != null
+                || posture.getAppliedPitch() != null;
+        if (!anyPresent) return; // Backward-compatible telemetry without compensation.
+
+        boolean allPresent = posture.getCompensationEnabled() != null
+                && posture.getCompensationState() != null
+                && posture.getCompensationScale() != null
+                && posture.getAppliedRoll() != null
+                && posture.getAppliedPitch() != null;
+        if (!allPresent) {
+            throw new IllegalArgumentException("자세 보정 snapshot 필드가 불완전합니다.");
+        }
+
+        if (!posture.getCompensationEnabled()) {
+            if (!"DISABLED".equals(posture.getCompensationState())
+                    || posture.getCompensationScale() != 0.0
+                    || posture.getAppliedRoll() != 0.0
+                    || posture.getAppliedPitch() != 0.0) {
+                throw new IllegalArgumentException(
+                        "비활성 자세 보정 snapshot은 DISABLED와 0 보정값이어야 합니다.");
+            }
+        } else if ("DISABLED".equals(posture.getCompensationState())) {
+            throw new IllegalArgumentException(
+                    "활성 자세 보정 snapshot은 DISABLED 상태일 수 없습니다.");
+        }
+        // INVALID may intentionally retain the last ACK-proven non-zero
+        // correction because the PCA9685 keeps the last accepted PWM frame.
+    }
+
     private void requireRange(Double value, double minimum, double maximum, String field) {
         if (value != null && (!Double.isFinite(value) || value < minimum || value > maximum)) {
+            throw new IllegalArgumentException(field + " 값이 허용 범위를 벗어났습니다.");
+        }
+    }
+
+    private void requireLongRange(Long value, long minimum, long maximum, String field) {
+        if (value != null && (value < minimum || value > maximum)) {
             throw new IllegalArgumentException(field + " 값이 허용 범위를 벗어났습니다.");
         }
     }
@@ -106,6 +217,7 @@ public class SensorService {
 
         return SensorLog.builder()
                 .mission(mission)
+                .robotId(dto.getRobotId())
                 .timestamp(ts)
                 // Raspberry Pi가 계산한 명령 기반 상대좌표를 미션 이력으로 저장한다.
                 .frontDistance(getFrontDistanceCm(dto))
@@ -137,7 +249,9 @@ public class SensorService {
                 .gyroZ(dto.getGyro() != null ? dto.getGyro().getGyroZ() : null)
                 .accelX(dto.getGyro() != null ? dto.getGyro().getAccelX() : null)
                 .accelY(dto.getGyro() != null ? dto.getGyro().getAccelY() : null)
+                .accelZ(dto.getGyro() != null ? dto.getGyro().getAccelZ() : null)
                 .speed(dto.getGyro() != null ? dto.getGyro().getSpeed() : null)
+                .posture(toPosturePayload(dto.getPosture(), measuredAt))
                 .frontDistance(frontDist)
                 .gas(dto.getGas() != null ?
                         SensorBroadcastDto.GasPayload.builder()
@@ -155,6 +269,29 @@ public class SensorService {
                                 .heading(dto.getPosition().getHeading())
                                 .build()
                         : null)
+                .build();
+    }
+
+    private SensorBroadcastDto.PosturePayload toPosturePayload(
+            SensorDataDto.PosturePayload posture, long sensorMeasuredAt) {
+        if (posture == null) return null;
+        long postureMeasuredAt = posture.getSampleAgeMs() == null
+                ? sensorMeasuredAt
+                : sensorMeasuredAt - posture.getSampleAgeMs();
+        return SensorBroadcastDto.PosturePayload.builder()
+                .roll(posture.getRoll())
+                .pitch(posture.getPitch())
+                .state(posture.getState())
+                .sampleAgeMs(posture.getSampleAgeMs())
+                .sequence(posture.getSequence())
+                .sampleRateHz(posture.getSampleRateHz())
+                .consecutiveFailures(posture.getConsecutiveFailures())
+                .compensationEnabled(posture.getCompensationEnabled())
+                .compensationState(posture.getCompensationState())
+                .compensationScale(posture.getCompensationScale())
+                .appliedRoll(posture.getAppliedRoll())
+                .appliedPitch(posture.getAppliedPitch())
+                .measuredAt(postureMeasuredAt)
                 .build();
     }
 

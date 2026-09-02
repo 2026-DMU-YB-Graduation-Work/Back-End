@@ -32,11 +32,13 @@ class RobotCommandControllerTest {
         ZoneRepository zones = mock(ZoneRepository.class);
         RobotControlLeaseService leases = new RobotControlLeaseService();
         RobotCommandController controller = new RobotCommandController(
-                new RobotCommandService(publisher, leases), robots, zones, leases);
+                new RobotCommandService(publisher, leases, mock(com.ares.service.RobotSafetyService.class)),
+                robots, zones, leases);
         var auth = new UsernamePasswordAuthenticationToken(
                 "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
         when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
-                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE).build()));
+                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
+                        .hardwareReady(true).lastSeenAt(java.time.LocalDateTime.now()).build()));
         when(zones.existsByRobotIdAndOperatorAndStatus(
                 "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
 
@@ -54,12 +56,14 @@ class RobotCommandControllerTest {
         ZoneRepository zones = mock(ZoneRepository.class);
         RobotControlLeaseService leases = new RobotControlLeaseService();
         RobotCommandController controller = new RobotCommandController(
-                new RobotCommandService(publisher, leases), robots, zones, leases);
+                new RobotCommandService(publisher, leases, mock(com.ares.service.RobotSafetyService.class)),
+                robots, zones, leases);
         var auth = new UsernamePasswordAuthenticationToken(
                 "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
 
         when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
-                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE).build()));
+                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
+                        .hardwareReady(true).lastSeenAt(java.time.LocalDateTime.now()).build()));
         when(zones.existsByRobotIdAndOperatorAndStatus(
                 "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
         when(publisher.publish(eq("robot-01"), any())).thenReturn(true);
@@ -84,11 +88,13 @@ class RobotCommandControllerTest {
         ZoneRepository zones = mock(ZoneRepository.class);
         RobotControlLeaseService leases = new RobotControlLeaseService();
         RobotCommandController controller = new RobotCommandController(
-                new RobotCommandService(publisher, leases), robots, zones, leases);
+                new RobotCommandService(publisher, leases, mock(com.ares.service.RobotSafetyService.class)),
+                robots, zones, leases);
         var auth = new UsernamePasswordAuthenticationToken(
                 "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
         when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
-                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE).build()));
+                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
+                        .hardwareReady(true).lastSeenAt(java.time.LocalDateTime.now()).build()));
         when(zones.existsByRobotIdAndOperatorAndStatus(
                 "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
         when(publisher.publish(eq("robot-01"), any())).thenReturn(true);
@@ -113,7 +119,8 @@ class RobotCommandControllerTest {
         ZoneRepository zones = mock(ZoneRepository.class);
         RobotControlLeaseService leases = new RobotControlLeaseService();
         RobotCommandController controller = new RobotCommandController(
-                new RobotCommandService(publisher, leases), robots, zones, leases);
+                new RobotCommandService(publisher, leases, mock(com.ares.service.RobotSafetyService.class)),
+                robots, zones, leases);
         var auth = new UsernamePasswordAuthenticationToken(
                 "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
         when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
@@ -127,5 +134,55 @@ class RobotCommandControllerTest {
 
         assertEquals(409, response.getStatusCode().value());
         verify(publisher, times(0)).publish(eq("robot-01"), any());
+    }
+
+    @Test
+    void rejectsMovementWhenPersistedSafetyInterlockSurvivedRestart() {
+        MqttPublisher publisher = mock(MqttPublisher.class);
+        RobotRepository robots = mock(RobotRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        RobotControlLeaseService leases = new RobotControlLeaseService();
+        RobotCommandController controller = new RobotCommandController(
+                new RobotCommandService(publisher, leases,
+                        mock(com.ares.service.RobotSafetyService.class)), robots, zones, leases);
+        var auth = new UsernamePasswordAuthenticationToken(
+                "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
+        when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
+                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
+                        .hardwareReady(true).lastSeenAt(java.time.LocalDateTime.now())
+                        .movementInhibited(true).build()));
+        when(zones.existsByRobotIdAndOperatorAndStatus(
+                "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
+
+        ResponseEntity<?> response = controller.sendMoveCommand(
+                "robot-01", Map.of("gait", "WALK", "issuedAt", System.currentTimeMillis(),
+                        "controlSession", "session-one"), auth);
+
+        assertEquals(409, response.getStatusCode().value());
+        verify(publisher, times(0)).publish(eq("robot-01"), any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void emergencyStopReturnsExactAppliedOutcomeCommandId() {
+        RobotCommandService commands = mock(RobotCommandService.class);
+        RobotRepository robots = mock(RobotRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        RobotControlLeaseService leases = new RobotControlLeaseService();
+        RobotCommandController controller = new RobotCommandController(
+                commands, robots, zones, leases);
+        var admin = new UsernamePasswordAuthenticationToken(
+                "admin", null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+        when(robots.existsByRobotKey("robot-01")).thenReturn(true);
+        when(commands.emergencyStopAndAwaitOutcome("robot-01", 20_000L))
+                .thenReturn(new RobotCommandService.StopOutcome(
+                        RobotCommandService.StopResult.APPLIED, "exact-stop-id"));
+
+        ResponseEntity<?> response = controller.emergencyStop("robot-01", admin);
+
+        assertEquals(200, response.getStatusCode().value());
+        Map<String, Object> body = (Map<String, Object>) response.getBody();
+        assertEquals("exact-stop-id", body.get("commandId"));
+        assertEquals("APPLIED", body.get("result"));
     }
 }

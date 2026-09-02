@@ -18,6 +18,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.HashMap;
 import java.util.Optional;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -28,6 +29,22 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
 class WebSocketConfigTest {
+
+    @Test
+    void removesTokenWhenTransportDisconnectsWithoutStompDisconnectFrame() {
+        WebSocketConfig config = new WebSocketConfig(
+                mock(JwtProvider.class), mock(UserRepository.class), mock(ResourceAccessService.class));
+        ConcurrentHashMap<String, String> tokens =
+                (ConcurrentHashMap<String, String>) ReflectionTestUtils.getField(config, "sessionTokens");
+        tokens.put("abrupt-session", "secret-token");
+        org.springframework.web.socket.messaging.SessionDisconnectEvent event =
+                mock(org.springframework.web.socket.messaging.SessionDisconnectEvent.class);
+        when(event.getSessionId()).thenReturn("abrupt-session");
+
+        config.cleanupDisconnectedSession(event);
+
+        assertNull(tokens.get("abrupt-session"));
+    }
 
     @Test
     void authorizesRobotStatusSubscriptionUsingCurrentUserAssignment() {

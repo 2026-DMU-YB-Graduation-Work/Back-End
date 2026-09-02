@@ -14,6 +14,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.same;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class RobotServiceTest {
@@ -37,6 +38,7 @@ class RobotServiceTest {
         var response = service.registerRobot(request);
 
         assertEquals("robot-01", response.getRobotKey());
+        assertEquals("http://192.168.0.21:5000/video_feed", response.getVideoUrl());
     }
 
     @Test
@@ -73,5 +75,51 @@ class RobotServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.deleteRobot(1L));
         verify(robots, never()).delete(robot);
+    }
+
+    @Test
+    void updatesRegisteredRobotWithValidatedJetsonVideoUrl() {
+        RobotRepository robots = mock(RobotRepository.class);
+        RobotService service = new RobotService(robots, mock(ZoneRepository.class));
+        ReflectionTestUtils.setField(service, "allowedVideoHosts", "192.168.0.31");
+        Robot robot = Robot.builder()
+                .id(1L)
+                .robotKey("robot-01")
+                .videoUrl("http://192.168.0.21:5000/video_feed")
+                .status(Robot.RobotStatus.ONLINE)
+                .build();
+        when(robots.findByRobotKey("robot-01")).thenReturn(Optional.of(robot));
+        when(robots.save(robot)).thenReturn(robot);
+
+        var response = service.updateRobotVideoUrl(
+                "robot-01", "http://192.168.0.31:5000/video_feed");
+
+        assertEquals("http://192.168.0.31:5000/video_feed", response.getVideoUrl());
+        assertEquals(Robot.RobotStatus.ONLINE, robot.getStatus());
+        verify(robots).save(same(robot));
+    }
+
+    @Test
+    void rejectsDisallowedJetsonVideoUrlWithoutChangingRegisteredRobot() {
+        RobotRepository robots = mock(RobotRepository.class);
+        RobotService service = new RobotService(robots, mock(ZoneRepository.class));
+        ReflectionTestUtils.setField(service, "allowedVideoHosts", "192.168.0.31");
+
+        assertThrows(IllegalArgumentException.class, () -> service.updateRobotVideoUrl(
+                "robot-01", "http://192.168.0.99:5000/video_feed"));
+
+        verify(robots, never()).findByRobotKey("robot-01");
+    }
+
+    @Test
+    void rejectsInvalidRobotKeyWhenUpdatingVideoUrl() {
+        RobotRepository robots = mock(RobotRepository.class);
+        RobotService service = new RobotService(robots, mock(ZoneRepository.class));
+        ReflectionTestUtils.setField(service, "allowedVideoHosts", "192.168.0.31");
+
+        assertThrows(IllegalArgumentException.class, () -> service.updateRobotVideoUrl(
+                "robot/+/command", "http://192.168.0.31:5000/video_feed"));
+
+        verify(robots, never()).findByRobotKey(org.mockito.ArgumentMatchers.anyString());
     }
 }

@@ -33,6 +33,18 @@ public class Robot {
 
     private LocalDateTime lastSeenAt;
 
+    @Column(name = "status_reported_at")
+    private Long statusReportedAt;
+
+    @Column(name = "hardware_ready", nullable = false)
+    private boolean hardwareReady;
+
+    @Column(name = "status_reason", length = 200)
+    private String statusReason;
+
+    @Column(name = "movement_inhibited", nullable = false)
+    private boolean movementInhibited;
+
     //로봇 생성 시간 추가
     @Column(nullable = false)
     private LocalDateTime createdAt;

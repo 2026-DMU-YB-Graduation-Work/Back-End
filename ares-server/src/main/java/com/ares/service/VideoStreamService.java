@@ -41,16 +41,20 @@ public class VideoStreamService {
     }
 
     public void proxy(String robotKey, OutputStream output) throws IOException {
+        try (PreparedVideoStream stream = prepare(robotKey)) {
+            stream.transferTo(output);
+        }
+    }
+
+    public PreparedVideoStream prepare(String robotKey) throws IOException {
         Robot robot = robotRepository.findByRobotKey(robotKey)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 로봇입니다."));
 
-        URI videoUri = URI.create(robot.getVideoUrl());
-        Set<String> hosts = Arrays.stream(allowedHosts.split(","))
-                .map(String::trim)
-                .filter(value -> !value.isEmpty())
-                .collect(Collectors.toUnmodifiableSet());
-        if (!hosts.contains(videoUri.getHost())) {
-            throw new IOException("허용되지 않은 로봇 영상 호스트입니다.");
+        final URI videoUri;
+        try {
+            videoUri = VideoUrlValidator.validate(robot.getVideoUrl(), allowedHosts);
+        } catch (IllegalArgumentException exception) {
+            throw new IOException("허용되지 않은 로봇 영상 URL입니다.", exception);
         }
 
         HttpURLConnection connection = (HttpURLConnection) videoUri.toURL().openConnection();
@@ -65,16 +69,54 @@ public class VideoStreamService {
             if (status != HttpURLConnection.HTTP_OK) {
                 throw new IOException("로봇 영상 서버 응답 오류: HTTP " + status);
             }
-            try (InputStream input = connection.getInputStream()) {
-                byte[] buffer = new byte[BUFFER_SIZE];
-                int read;
-                while ((read = input.read(buffer)) >= 0) {
-                    output.write(buffer, 0, read);
-                    output.flush();
-                }
+            String contentType = connection.getHeaderField("Content-Type");
+            if (contentType == null || !contentType.toLowerCase(java.util.Locale.ROOT)
+                    .startsWith("multipart/x-mixed-replace")) {
+                throw new IOException("로봇 영상 서버가 MJPEG multipart 응답을 반환하지 않았습니다.");
             }
-        } finally {
+            return new PreparedVideoStream(connection, connection.getInputStream());
+        } catch (IOException | RuntimeException exception) {
             connection.disconnect();
+            throw exception;
+        }
+    }
+
+    public static final class PreparedVideoStream implements AutoCloseable {
+        private final HttpURLConnection connection;
+        private final InputStream input;
+
+        private PreparedVideoStream(HttpURLConnection connection, InputStream input) {
+            this.connection = connection;
+            this.input = input;
+        }
+
+        public void transferTo(OutputStream output) throws IOException {
+            transferTo(output, () -> {});
+        }
+
+        public void transferTo(OutputStream output, Runnable authorizationCheck) throws IOException {
+            byte[] buffer = new byte[BUFFER_SIZE];
+            int read;
+            while (true) {
+                try {
+                    authorizationCheck.run();
+                } catch (RuntimeException exception) {
+                    throw new IOException("영상 스트림 권한이 만료되었습니다.", exception);
+                }
+                read = input.read(buffer);
+                if (read < 0) break;
+                output.write(buffer, 0, read);
+                output.flush();
+            }
+        }
+
+        @Override
+        public void close() throws IOException {
+            try {
+                input.close();
+            } finally {
+                connection.disconnect();
+            }
         }
     }
 }

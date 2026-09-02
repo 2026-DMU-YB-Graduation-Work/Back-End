@@ -22,6 +22,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.context.event.EventListener;
+import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 import java.util.List;
 import java.util.Arrays;
@@ -212,5 +214,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 || !("sensors".equals(parts[2]) || "alert".equals(parts[2])
                 || "status".equals(parts[2]))) return null;
         return parts[3];
+    }
+
+    @EventListener
+    public void cleanupDisconnectedSession(SessionDisconnectEvent event) {
+        if (event != null && event.getSessionId() != null) {
+            sessionTokens.remove(event.getSessionId());
+        }
     }
 }

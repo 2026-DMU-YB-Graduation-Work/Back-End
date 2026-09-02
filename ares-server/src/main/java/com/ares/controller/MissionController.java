@@ -18,6 +18,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -38,6 +39,9 @@ public class MissionController {
     private final SurvivorMarkRepository survivorMarkRepository;
     private final ResourceAccessService resourceAccessService;
     private final RobotCommandService robotCommandService;
+
+    @Value("${ares.command.safety-stop-timeout-ms:20000}")
+    private long safetyStopTimeoutMillis = 20_000L;
 
     /** 미션 목록 조회 */
     @GetMapping
@@ -269,8 +273,14 @@ public class MissionController {
         if (robotResult.isEmpty()) return ResponseEntity.notFound().build();
         Robot robot = robotResult.get();
 
-        if (robot.getStatus() != Robot.RobotStatus.ONLINE) {
-            return ResponseEntity.status(409).body("온라인 상태의 로봇만 배정할 수 있습니다.");
+        LocalDateTime livenessCutoff = LocalDateTime.now().minusSeconds(5);
+        if (robot.getStatus() != Robot.RobotStatus.ONLINE
+                || !robot.isHardwareReady()
+                || robot.isMovementInhibited()
+                || robot.getLastSeenAt() == null
+                || robot.getLastSeenAt().isBefore(livenessCutoff)) {
+            return ResponseEntity.status(409)
+                    .body("최근 5초 안에 하드웨어 준비가 확인된 온라인 로봇만 배정할 수 있습니다.");
         }
 
         if (robot.getUsageStatus() == Robot.UsageStatus.IN_USE) {
@@ -382,10 +392,15 @@ public class MissionController {
             return;
         }
 
-        if (!robotCommandService.emergencyStop(robotId)) {
+        RobotCommandService.StopResult stopResult =
+                robotCommandService.emergencyStopAndAwaitApplied(
+                        robotId, safetyStopTimeoutMillis);
+        if (stopResult != RobotCommandService.StopResult.APPLIED) {
+            HttpStatus status = stopResult == RobotCommandService.StopResult.TIMEOUT
+                    ? HttpStatus.GATEWAY_TIMEOUT : HttpStatus.SERVICE_UNAVAILABLE;
             throw new ResponseStatusException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "로봇 정지 명령을 전달하지 못해 배정 변경을 취소했습니다."
+                    status,
+                    "로봇 STOP이 APPLIED 되지 않아 배정 변경을 취소했습니다: " + stopResult
             );
         }
 

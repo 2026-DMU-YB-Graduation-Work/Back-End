@@ -13,8 +13,8 @@
 `.env`를 자동으로 읽지 않으므로 systemd, Docker 또는 셸에서 환경변수로 주입해야 한다.
 
 필수 항목은 DB 계정, 32자 이상의 JWT 비밀키, MQTT 접속 정보,
-`ARES_VIDEO_ACCESS_KEY`, `ARES_VIDEO_ALLOWED_HOSTS`이다. 영상 접근 키는 Raspberry Pi의
-`ARES_VIDEO_ACCESS_KEY`와 같아야 하며 허용 호스트에는 URL이 아닌 호스트/IP만 적는다.
+`ARES_VIDEO_ACCESS_KEY`, `ARES_VIDEO_ALLOWED_HOSTS`이다. 영상 접근 키는 Spring이 직접
+연결하는 Jetson Nano 영상 서버와 같아야 하며 허용 호스트에는 URL이 아닌 호스트/IP만 적는다.
 
 `ssl://` 주소만으로 broker 신뢰가 완성되지는 않는다. 사설 CA 운영 환경은 Spring 서비스
 JVM truststore에 CA를 넣고 broker hostname을 인증서 SAN과 일치시킨다.
@@ -62,13 +62,14 @@ Raspberry Pi
   └─ hexapod/{robotId}/status  ─┘
 
 React ─> REST 제어 API ─> hexapod/{robotId}/command ─> Raspberry Pi ─> Arduino
-React ─> 인증된 영상 API ─> Spring 프록시 ─> Raspberry Pi /video_feed
+React ─> 인증된 영상 API ─> Spring 프록시 ─> Jetson Nano /video_feed
 ```
 
 ## 주요 경로
 
 - 인증: `/api/auth/login`, `/api/auth/register`
-- 로봇: `/api/robots`
+- 로봇: `/api/robots`, `PATCH /api/robots/{robotId}/video` (관리자 전용 영상 주소 변경)
+- 최신 로봇 상태: `GET /api/robots/{robotId}/status` (관리자 또는 현재 배정 운영자)
 - 제어: `/api/robots/{robotId}/command/move`, `/stop`
 - 미션·구역: `/api/missions/**`
 - 센서·탐지: `/api/sensors/**`, `/api/survivors/**`
@@ -80,6 +81,16 @@ React ─> 인증된 영상 API ─> Spring 프록시 ─> Raspberry Pi /video_f
 `RECEIVED/APPLIED/FAILED`는 같은 robot의 status STOMP topic으로 전달된다. 센서
 `measuredAt`은 장치 측정 시각, `receivedAt`은 Spring 수신 시각이며 안전 판단에는
 오래된 `measuredAt`을 사용한다.
+
+`sensor_logs`는 `(robot_id,timestamp)`, `survivor_marks`는 `event_id` unique key로 QoS 1
+재전송을 멱등 처리한다. cache와 STOMP는 DB commit 이후에만 갱신한다. 미션이 없는 유효한
+사람 탐지도 `mission_id=NULL`로 보존하며, Jetson eventId/bbox/frame/위치 출처가 이력 API에
+남는다.
+
+구역 배정 해제 계열 API는 안전 STOP의 `APPLIED`를 기다린다. `FAILED`, broker 오류 또는
+timeout이면 배정을 유지하고 로봇을 안전 잠금 상태로 둔다. 안전 STOP 재시도가 `APPLIED`될
+때까지 `STOP` 외 이동 명령은 거부되며, 성공한 경우에도 배정 트랜잭션 완료 후 잠금이 풀린다.
+timeout이면 트랜잭션을 롤백해 로봇을 `AVAILABLE`로 만들지 않는다.
 
 REST, 영상, STOMP 구독은 JWT와 역할/배정 권한을 검사한다. 제어 명령은 발행 시각,
 브라우저 제어 세션, 로봇 온라인 상태와 운영자 배정을 모두 통과해야 MQTT로 전달된다.

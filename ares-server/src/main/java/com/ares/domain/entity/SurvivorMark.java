@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "survivor_marks", indexes = {
         @Index(name = "idx_survivor_robot_time", columnList = "robot_id, detected_at")
+}, uniqueConstraints = {
+        @UniqueConstraint(name = "uk_survivor_event_id", columnNames = "event_id")
 })
 @Getter @Setter
 @NoArgsConstructor
@@ -30,5 +32,29 @@ public class SurvivorMark {
     private Double posX;
     @Column(name = "pos_y")
     private Double posY;
+
+    @Column(name = "event_id", length = 128)
+    private String eventId;
+    @Column(name = "object_type", length = 32)
+    private String objectType;
+    private Boolean estimated;
+    @Column(name = "location_source", length = 32)
+    private String locationSource;
+    @Column(name = "position_source", length = 64)
+    private String positionSource;
+    @Column(name = "position_measured_at")
+    private Long positionMeasuredAt;
+    @Column(name = "frame_width")
+    private Integer frameWidth;
+    @Column(name = "frame_height")
+    private Integer frameHeight;
+    @Column(name = "bbox_x")
+    private Double bboxX;
+    @Column(name = "bbox_y")
+    private Double bboxY;
+    @Column(name = "bbox_width")
+    private Double bboxWidth;
+    @Column(name = "bbox_height")
+    private Double bboxHeight;
 
 }

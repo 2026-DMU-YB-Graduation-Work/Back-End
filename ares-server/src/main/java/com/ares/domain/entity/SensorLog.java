@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "sensor_logs", indexes = {
         @Index(name = "idx_mission_time", columnList = "mission_id, timestamp")
+}, uniqueConstraints = {
+        @UniqueConstraint(name = "uk_sensor_robot_time", columnNames = {"robot_id", "timestamp"})
 })
 @Getter @Setter
 @NoArgsConstructor
@@ -20,6 +22,9 @@ public class SensorLog {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "mission_id")
     private Mission mission;
+
+    @Column(name = "robot_id", nullable = false, length = 255)
+    private String robotId;
 
     // 생존자 탐지 센서
     private Double gasLevel;            // 현재 하드웨어에서는 MQ 센서 ADC 원시값

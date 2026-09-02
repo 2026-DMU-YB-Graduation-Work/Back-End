@@ -2,10 +2,10 @@ package com.ares.service;
 
 import com.ares.domain.entity.Robot;
 import com.ares.repository.RobotRepository;
+import com.ares.websocket.WebSocketPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
@@ -14,14 +14,16 @@ import java.time.LocalDateTime;
 public class RobotStatusScheduler {
 
     private final RobotRepository robotRepository;
+    private final RobotStatusService robotStatusService;
+    private final WebSocketPublisher webSocketPublisher;
 
     @Scheduled(fixedDelay = 5000)
-    @Transactional
     public void markStaleRobotsOffline() {
         LocalDateTime cutoff = LocalDateTime.now().minusSeconds(10);
-        robotRepository.markStaleRobotsOffline(
-                Robot.RobotStatus.ONLINE,
-                Robot.RobotStatus.OFFLINE,
-                cutoff);
+        for (String robotId : robotRepository.findRobotKeysByStatusAndLastSeenAtBefore(
+                Robot.RobotStatus.ONLINE, cutoff)) {
+            robotStatusService.markOfflineIfStale(robotId, cutoff).ifPresent(snapshot ->
+                    webSocketPublisher.broadcastRobotStatus(robotId, snapshot.toMessage()));
+        }
     }
 }

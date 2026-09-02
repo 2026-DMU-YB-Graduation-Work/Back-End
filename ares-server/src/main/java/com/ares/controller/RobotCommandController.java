@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.util.Locale;
 import java.util.Map;
@@ -45,6 +46,9 @@ public class RobotCommandController {
     private final RobotRepository robotRepository;
     private final ZoneRepository zoneRepository;
     private final RobotControlLeaseService controlLeaseService;
+
+    @Value("${ares.command.safety-stop-timeout-ms:20000}")
+    private long safetyStopTimeoutMillis = 20_000L;
 
     /**
      * 이동 명령: { "gait": "WALK" | "BACKWARD" | "STOP" | "TURN_LEFT" | "TURN_RIGHT" }
@@ -92,9 +96,14 @@ public class RobotCommandController {
                 || issuedAt > now + MAX_COMMAND_CLOCK_SKEW_MS) {
             return ResponseEntity.badRequest().body(Map.of("error", "issuedAt is outside the allowed clock window"));
         }
-        if (!"STOP".equals(gait) && robot.getStatus() != Robot.RobotStatus.ONLINE) {
+        if (!"STOP".equals(gait) && (robot.getStatus() != Robot.RobotStatus.ONLINE
+                || !robot.isHardwareReady()
+                || robot.isMovementInhibited()
+                || robot.getLastSeenAt() == null
+                || robot.getLastSeenAt().isBefore(
+                        java.time.LocalDateTime.now().minusSeconds(5)))) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("error", "Robot is offline"));
+                    .body(Map.of("error", "Robot is not recently ready or is safety-locked"));
         }
         if ("STOP".equals(gait)) {
             if (!controlLeaseService.isOwner(robotId, authentication.getName(), controlSession)) {
@@ -111,6 +120,11 @@ public class RobotCommandController {
         if (result == RobotCommandService.PublishResult.STALE) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("sent", false, "error", "Stale robot command"));
+        }
+        if (result == RobotCommandService.PublishResult.SAFETY_STOP_PENDING) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("sent", false,
+                            "error", "Safety STOP is pending or must be retried; only STOP is allowed"));
         }
         if (result == RobotCommandService.PublishResult.BROKER_UNAVAILABLE) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
@@ -135,15 +149,23 @@ public class RobotCommandController {
         }
         if (!robotRepository.existsByRobotKey(robotId)) return ResponseEntity.notFound().build();
         if (!canControl(robotId, authentication)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        if (!robotCommandService.emergencyStop(robotId)) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(Map.of("sent", false, "error", "MQTT broker unavailable"));
+        RobotCommandService.StopOutcome outcome =
+                robotCommandService.emergencyStopAndAwaitOutcome(robotId, safetyStopTimeoutMillis);
+        RobotCommandService.StopResult stopResult = outcome.result();
+        if (stopResult != RobotCommandService.StopResult.APPLIED) {
+            HttpStatus status = stopResult == RobotCommandService.StopResult.TIMEOUT
+                    ? HttpStatus.GATEWAY_TIMEOUT : HttpStatus.SERVICE_UNAVAILABLE;
+            return ResponseEntity.status(status).body(Map.of(
+                    "sent", false,
+                    "error", "Safety STOP was not applied; movement remains inhibited",
+                    "result", stopResult.name()));
         }
         controlLeaseService.forceRelease(robotId);
-        String commandId = robotCommandService.latestCommandId(robotId);
+        String commandId = outcome.commandId();
         return ResponseEntity.ok(Map.of(
                 "sent", true, "gait", "STOP",
-                "commandId", commandId == null ? "" : commandId));
+                "commandId", commandId == null ? "" : commandId,
+                "result", stopResult.name()));
     }
 
     private Object extractCommand(Map<String, Object> command) {

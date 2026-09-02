@@ -40,14 +40,35 @@ public class SurvivorController {
             LocalDateTime detectedAt,
             Double heading,
             Double posX,
-            Double posY
+            Double posY,
+            String eventId,
+            String objectType,
+            Boolean estimated,
+            String locationSource,
+            String positionSource,
+            Long positionMeasuredAt,
+            Integer frameWidth,
+            Integer frameHeight,
+            BoundingBoxResponse boundingBox
     ) {
         static SurvivorResponse from(SurvivorMark mark) {
             Long missionId = mark.getMission() == null ? null : mark.getMission().getId();
             return new SurvivorResponse(
                     mark.getId(), missionId, mark.getRobotId(), mark.getDetectionConfidence(),
-                    mark.getDetectedAt(), mark.getHeading(), mark.getPosX(), mark.getPosY()
+                    mark.getDetectedAt(), mark.getHeading(), mark.getPosX(), mark.getPosY(),
+                    mark.getEventId(), mark.getObjectType(), mark.getEstimated(), mark.getLocationSource(),
+                    mark.getPositionSource(), mark.getPositionMeasuredAt(), mark.getFrameWidth(),
+                    mark.getFrameHeight(), BoundingBoxResponse.from(mark)
             );
+        }
+    }
+
+    public record BoundingBoxResponse(Double x, Double y, Double width, Double height) {
+        static BoundingBoxResponse from(SurvivorMark mark) {
+            if (mark.getBboxX() == null && mark.getBboxY() == null
+                    && mark.getBboxWidth() == null && mark.getBboxHeight() == null) return null;
+            return new BoundingBoxResponse(mark.getBboxX(), mark.getBboxY(),
+                    mark.getBboxWidth(), mark.getBboxHeight());
         }
     }
 }

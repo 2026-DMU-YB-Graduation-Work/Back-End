@@ -54,6 +54,7 @@ public class SecurityConfig {
                         .requestMatchers("/ws", "/ws/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(POST, "/api/robots").hasRole("ADMIN")
+                        .requestMatchers(PATCH, "/api/robots/*/video").hasRole("ADMIN")
                         .requestMatchers(DELETE, "/api/robots/*").hasRole("ADMIN")
                         .requestMatchers(POST, "/api/missions/start").hasRole("ADMIN")
                         .requestMatchers(POST, "/api/missions/*/zones").hasRole("ADMIN")

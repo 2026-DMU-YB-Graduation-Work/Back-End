@@ -21,4 +21,6 @@ public interface SurvivorMarkRepository extends JpaRepository<SurvivorMark, Long
     void deleteByMissionId(Long missionId);
 
     Optional<SurvivorMark> findTopByRobotIdOrderByDetectedAtDesc(String robotId);
+
+    Optional<SurvivorMark> findByEventId(String eventId);
 }
