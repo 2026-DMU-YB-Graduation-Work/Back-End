@@ -26,6 +26,41 @@ import static org.mockito.Mockito.when;
 class RobotCommandControllerTest {
 
     @Test
+    void acceptsBoundedVectorAndRejectsUnsafeVector() {
+        MqttPublisher publisher = mock(MqttPublisher.class);
+        RobotRepository robots = mock(RobotRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        RobotControlLeaseService leases = new RobotControlLeaseService();
+        RobotCommandController controller = new RobotCommandController(
+                new RobotCommandService(publisher, leases,
+                        mock(com.ares.service.RobotSafetyService.class)),
+                robots, zones, leases);
+        var auth = new UsernamePasswordAuthenticationToken(
+                "operator1", null,
+                List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
+        when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
+                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
+                        .hardwareReady(true).lastSeenAt(java.time.LocalDateTime.now()).build()));
+        when(zones.existsByRobotIdAndOperatorAndStatus(
+                "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
+        when(publisher.publish(eq("robot-01"), any())).thenReturn(true);
+
+        long now = System.currentTimeMillis();
+        ResponseEntity<?> accepted = controller.sendMoveCommand(
+                "robot-01", Map.of("gait", "MOVE_VECTOR:-0.707,0.707",
+                        "issuedAt", now, "controlSession", "session-one"), auth);
+        ResponseEntity<?> rejected = controller.sendMoveCommand(
+                "robot-01", Map.of("gait", "MOVE_VECTOR:2,0",
+                        "issuedAt", now + 1, "controlSession", "session-one"), auth);
+
+        assertEquals(200, accepted.getStatusCode().value());
+        assertEquals("MOVE_VECTOR:-0.707,0.707",
+                ((Map<?, ?>) accepted.getBody()).get("gait"));
+        assertEquals(400, rejected.getStatusCode().value());
+        verify(publisher, times(1)).publish(eq("robot-01"), any());
+    }
+
+    @Test
     void rejectsFractionalIssuedAt() {
         MqttPublisher publisher = mock(MqttPublisher.class);
         RobotRepository robots = mock(RobotRepository.class);

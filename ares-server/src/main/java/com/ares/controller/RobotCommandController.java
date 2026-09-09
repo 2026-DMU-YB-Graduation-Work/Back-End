@@ -37,10 +37,16 @@ public class RobotCommandController {
             "BACKWARD",
             "TURN_LEFT",
             "TURN_RIGHT",
+            "STRAFE_LEFT",
+            "STRAFE_RIGHT",
+            "MOVE_VECTOR:x,y",
             "STOP"
     );
     private static final Pattern CONTROL_SESSION_PATTERN =
             Pattern.compile("[A-Za-z0-9_-]{8,128}");
+    private static final Pattern MOVE_VECTOR_PATTERN = Pattern.compile(
+            "^MOVE_VECTOR:([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)),"
+                    + "([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))$");
 
     private final RobotCommandService robotCommandService;
     private final RobotRepository robotRepository;
@@ -51,7 +57,8 @@ public class RobotCommandController {
     private long safetyStopTimeoutMillis = 20_000L;
 
     /**
-     * 이동 명령: { "gait": "WALK" | "BACKWARD" | "STOP" | "TURN_LEFT" | "TURN_RIGHT" }
+     * 이동 명령: WALK/BACKWARD/TURN_LEFT/TURN_RIGHT/STRAFE_LEFT/STRAFE_RIGHT/
+     * MOVE_VECTOR:x,y/STOP. 벡터는 planner 좌표계(-X=카메라 전진, +Y=왼쪽)이며 크기 1 이하이다.
      */
     @PostMapping("/move")
     public ResponseEntity<?> sendMoveCommand(
@@ -212,10 +219,28 @@ public class RobotCommandController {
             case "BACK", "REVERSE", "S" -> "BACKWARD";
             case "LEFT", "A" -> "TURN_LEFT";
             case "RIGHT", "D" -> "TURN_RIGHT";
+            case "STRAFE_LEFT", "Q" -> "MOVE_VECTOR:0.000,1.000";
+            case "STRAFE_RIGHT", "E" -> "MOVE_VECTOR:0.000,-1.000";
             case "IDLE", "EMERGENCY_STOP" -> "STOP";
             default -> value;
         };
 
-        return ALLOWED_GAITS.contains(value) ? value : null;
+        if (Set.of("WALK", "BACKWARD", "TURN_LEFT", "TURN_RIGHT", "STOP")
+                .contains(value)) {
+            return value;
+        }
+        var matcher = MOVE_VECTOR_PATTERN.matcher(value);
+        if (!matcher.matches()) return null;
+        try {
+            double x = Double.parseDouble(matcher.group(1));
+            double y = Double.parseDouble(matcher.group(2));
+            double magnitude = Math.hypot(x, y);
+            if (!Double.isFinite(magnitude) || magnitude < 0.05 || magnitude > 1.000001) {
+                return null;
+            }
+            return String.format(Locale.ROOT, "MOVE_VECTOR:%.3f,%.3f", x, y);
+        } catch (NumberFormatException exception) {
+            return null;
+        }
     }
 }
