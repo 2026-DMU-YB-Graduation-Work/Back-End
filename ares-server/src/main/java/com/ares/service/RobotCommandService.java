@@ -307,10 +307,13 @@ public class RobotCommandService {
         final boolean[] accepted = {false};
         final StopResult[] terminal = {null};
         pendingReceipts.computeIfPresent(key, (ignored, pending) -> {
-            if (now - pending.createdAt() > RECEIPT_TTL_MILLIS
-                    || pending.issuedAt() != issuedAt
-                    || !pending.gait().equals(gait)) {
+            if (now - pending.createdAt() > RECEIPT_TTL_MILLIS) {
                 return null;
+            }
+            // A malformed acknowledgement must not discard the genuine pending
+            // command: its matching RECEIVED/APPLIED may still arrive afterwards.
+            if (pending.issuedAt() != issuedAt || !pending.gait().equals(gait)) {
+                return pending;
             }
             String previous = pending.state();
             boolean transitionAllowed = previous == null

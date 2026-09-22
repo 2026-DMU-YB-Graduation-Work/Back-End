@@ -11,6 +11,9 @@
 
 `ares-server/.env.example`을 복사한 뒤 실제 비밀값과 호스트를 입력한다. Spring은
 `.env`를 자동으로 읽지 않으므로 systemd, Docker 또는 셸에서 환경변수로 주입해야 한다.
+`ssl://localhost:8883`은 Mosquitto와 Spring이 같은 PC에서 실행되는 설정이다.
+Pi·Jetson은 같은 브로커의 LAN 주소로 해석되는 인증서 호스트명을 사용한다.
+모듈별 파일·TLS 이름·실제 브로커 확인 결과는 [MQTT 설정 안내](../docs/mqtt-configuration.md)를 참조한다.
 
 필수 항목은 DB 계정, 32자 이상의 JWT 비밀키, MQTT 접속 정보,
 `ARES_VIDEO_ACCESS_KEY`, `ARES_VIDEO_ALLOWED_HOSTS`이다. 영상 접근 키는 Spring이 직접

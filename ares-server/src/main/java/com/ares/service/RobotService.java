@@ -1,5 +1,7 @@
 package com.ares.service;
 
+import com.ares.time.StorageTime;
+
 import com.ares.domain.entity.Robot;
 import com.ares.domain.dto.RobotRequestDto;
 import com.ares.domain.dto.RobotResponseDto;
@@ -10,7 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.regex.Pattern;
@@ -62,7 +63,7 @@ public class RobotService {
                 .statusReason("NOT_CONNECTED")
                 .statusReportedAt(null)
                 .usageStatus(Robot.UsageStatus.AVAILABLE)
-                .createdAt(LocalDateTime.now())
+                .createdAt(StorageTime.now())
                 .lastSeenAt(null)
                 .build();
 

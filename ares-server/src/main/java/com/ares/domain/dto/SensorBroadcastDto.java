@@ -37,6 +37,8 @@ public class SensorBroadcastDto {
 
     @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
     public static class PosturePayload {
+        private Boolean imuEnabled;
+        private Boolean busFault;
         private Double roll;
         private Double pitch;
         private String state;
@@ -56,6 +58,8 @@ public class SensorBroadcastDto {
     //위치 & 습도
     private Double temperature;
     private Double humidity;
+    /** DHT read time estimated from Pi frame receipt time minus Arduino sample age. */
+    private Long environmentMeasuredAt;
 
     // 거리 센서
     private Integer frontDistance;

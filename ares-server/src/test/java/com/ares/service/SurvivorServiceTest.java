@@ -1,6 +1,7 @@
 package com.ares.service;
 
 import com.ares.domain.dto.AlertDto;
+import com.ares.domain.dto.SensorBroadcastDto;
 import com.ares.domain.entity.Mission;
 import com.ares.domain.entity.SurvivorMark;
 import com.ares.domain.entity.Zone;
@@ -62,7 +63,7 @@ class SurvivorServiceTest {
     void rejectsStalePersonAlert() {
         SurvivorService service = new SurvivorService(
                 mock(SurvivorMarkRepository.class), mock(ZoneRepository.class),
-                mock(WebSocketPublisher.class), mock(SurvivorMarkWriter.class));
+                mock(WebSocketPublisher.class), mock(SurvivorMarkWriter.class), new SensorRealtimeStore(), defaultPriorityCalculator());
         AlertDto alert = new AlertDto();
         alert.setRobotId("robot-01");
         alert.setTimestamp(System.currentTimeMillis() - 301_000L);
@@ -244,7 +245,116 @@ class SurvivorServiceTest {
 
     private SurvivorService service(SurvivorMarkRepository marks, ZoneRepository zones,
                                     WebSocketPublisher webSocket) {
-        return new SurvivorService(marks, zones, webSocket, new SurvivorMarkWriter(marks));
+        return new SurvivorService(marks, zones, webSocket, new SurvivorMarkWriter(marks), new SensorRealtimeStore(), defaultPriorityCalculator());
+    }
+
+    @Test
+    void savesDetectionEnvironmentAndKeepsItOnRetryAfterSensorsChange() {
+        SurvivorMarkRepository marks = mock(SurvivorMarkRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        WebSocketPublisher webSocket = mock(WebSocketPublisher.class);
+        SensorRealtimeStore sensors = new SensorRealtimeStore();
+        SurvivorService service = new SurvivorService(marks, zones, webSocket,
+                new SurvivorMarkWriter(marks), sensors, defaultPriorityCalculator());
+        Mission mission = Mission.builder().id(42L).build();
+        when(zones.findTopByRobotIdAndStatusOrderByIdDesc("robot-01", Zone.ZoneStatus.RUNNING))
+                .thenReturn(Optional.of(Zone.builder().mission(mission).robotId("robot-01")
+                        .status(Zone.ZoneStatus.RUNNING).build()));
+        AlertDto alert = alert("evt-snapshot");
+        long measuredAt = alert.getTimestamp() - 1000;
+        sensors.update(SensorBroadcastDto.builder().robotId("robot-01").missionId(42L)
+                .temperature(30.0).humidity(50.0)
+                .gas(SensorBroadcastDto.GasPayload.builder().level(511.5).unit("adc").build())
+                .measuredAt(measuredAt).environmentMeasuredAt(measuredAt - 2000).receivedAt(System.currentTimeMillis()).build());
+        service.mark(alert);
+
+        ArgumentCaptor<SurvivorMark> captor = ArgumentCaptor.forClass(SurvivorMark.class);
+        verify(marks).saveAndFlush(captor.capture());
+        SurvivorMark saved = captor.getValue();
+        assertEquals(61.0, saved.getPriorityScore());
+        assertEquals("SCORED", saved.getPriorityStatus());
+        assertEquals(30.0, saved.getEnvironmentTemperature());
+        assertEquals(50.0, saved.getEnvironmentHumidity());
+        assertEquals(511.5, saved.getEnvironmentGasLevel());
+        assertEquals("adc", saved.getEnvironmentGasUnit());
+        assertEquals(measuredAt, saved.getEnvironmentMeasuredAt());
+        assertEquals(measuredAt - 2000, saved.getEnvironmentDhtMeasuredAt());
+
+        when(marks.findByEventId(alert.getEventId())).thenReturn(Optional.of(saved));
+        sensors.update(SensorBroadcastDto.builder().robotId("robot-01").missionId(42L)
+                .temperature(50.0).humidity(100.0)
+                .gas(SensorBroadcastDto.GasPayload.builder().level(1023.0).unit("adc").build())
+                .measuredAt(alert.getTimestamp()).receivedAt(System.currentTimeMillis()).build());
+        service.mark(alert);
+        verify(marks, times(1)).saveAndFlush(org.mockito.ArgumentMatchers.any());
+        assertEquals(61.0, saved.getPriorityScore());
+        assertEquals(measuredAt, saved.getEnvironmentMeasuredAt());
+        assertEquals(measuredAt - 2000, saved.getEnvironmentDhtMeasuredAt());
+    }
+
+    @Test
+    void delayedAlertUsesItsPositionSnapshotDespiteNewerTelemetry() {
+        SurvivorMarkRepository marks = mock(SurvivorMarkRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        SensorRealtimeStore sensors = new SensorRealtimeStore();
+        SurvivorService service = new SurvivorService(marks, zones, mock(WebSocketPublisher.class),
+                new SurvivorMarkWriter(marks), sensors, defaultPriorityCalculator());
+        Mission mission = Mission.builder().id(42L).build();
+        when(zones.findTopByRobotIdAndStatusOrderByIdDesc("robot-01", Zone.ZoneStatus.RUNNING))
+                .thenReturn(Optional.of(Zone.builder().mission(mission).robotId("robot-01")
+                        .status(Zone.ZoneStatus.RUNNING).build()));
+        AlertDto alert = alert("evt-delayed");
+        alert.setTimestamp(alert.getTimestamp() - 500);
+        long originalMeasuredAt = alert.getTimestamp() - 1500;
+        alert.setPositionMeasuredAt(originalMeasuredAt);
+        sensors.update(SensorBroadcastDto.builder().robotId("robot-01").missionId(42L)
+                .temperature(30.0).humidity(50.0)
+                .gas(SensorBroadcastDto.GasPayload.builder().level(511.5).unit("adc").build())
+                .measuredAt(originalMeasuredAt).environmentMeasuredAt(originalMeasuredAt - 1000).receivedAt(System.currentTimeMillis()).build());
+        // A newer sample preceding detection also must not replace its exact location evidence.
+        sensors.update(SensorBroadcastDto.builder().robotId("robot-01").missionId(42L)
+                .temperature(50.0).humidity(100.0)
+                .gas(SensorBroadcastDto.GasPayload.builder().level(1023.0).unit("adc").build())
+                .measuredAt(alert.getTimestamp() - 100).receivedAt(System.currentTimeMillis()).build());
+        sensors.update(SensorBroadcastDto.builder().robotId("robot-01").missionId(42L)
+                .temperature(50.0).humidity(100.0)
+                .gas(SensorBroadcastDto.GasPayload.builder().level(1023.0).unit("adc").build())
+                .measuredAt(alert.getTimestamp() + 200).receivedAt(System.currentTimeMillis()).build());
+
+        service.mark(alert);
+
+        ArgumentCaptor<SurvivorMark> stored = ArgumentCaptor.forClass(SurvivorMark.class);
+        verify(marks).saveAndFlush(stored.capture());
+        assertEquals("SCORED", stored.getValue().getPriorityStatus());
+        assertEquals(61.0, stored.getValue().getPriorityScore());
+        assertEquals(originalMeasuredAt, stored.getValue().getEnvironmentMeasuredAt());
+        assertEquals(originalMeasuredAt - 1000, stored.getValue().getEnvironmentDhtMeasuredAt());
+    }
+
+    @Test
+    void unavailablePositionSnapshotStaysUnassessedInsteadOfUsingAnotherSample() {
+        SurvivorMarkRepository marks = mock(SurvivorMarkRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        SensorRealtimeStore sensors = new SensorRealtimeStore();
+        SurvivorService service = new SurvivorService(marks, zones, mock(WebSocketPublisher.class),
+                new SurvivorMarkWriter(marks), sensors, defaultPriorityCalculator());
+        when(zones.findTopByRobotIdAndStatusOrderByIdDesc("robot-01", Zone.ZoneStatus.RUNNING))
+                .thenReturn(Optional.of(Zone.builder().mission(Mission.builder().id(42L).build())
+                        .robotId("robot-01").status(Zone.ZoneStatus.RUNNING).build()));
+        AlertDto alert = alert("evt-no-snapshot");
+        alert.setPositionMeasuredAt(alert.getTimestamp() - 2000);
+        sensors.update(SensorBroadcastDto.builder().robotId("robot-01").missionId(42L)
+                .temperature(30.0).humidity(50.0)
+                .gas(SensorBroadcastDto.GasPayload.builder().level(511.5).unit("adc").build())
+                .measuredAt(alert.getTimestamp() - 1000).receivedAt(System.currentTimeMillis()).build());
+
+        service.mark(alert);
+
+        ArgumentCaptor<SurvivorMark> stored = ArgumentCaptor.forClass(SurvivorMark.class);
+        verify(marks).saveAndFlush(stored.capture());
+        assertEquals("UNASSESSED", stored.getValue().getPriorityStatus());
+        assertEquals("NO_RECENT_SENSOR", stored.getValue().getPriorityReason());
+        assertEquals(null, stored.getValue().getPriorityScore());
     }
 
     private SurvivorMark stored(AlertDto alert) {
@@ -282,4 +392,8 @@ class SurvivorServiceTest {
         alert.setObjectType("person");
         return alert;
     }
+    private EnvironmentPriorityCalculator defaultPriorityCalculator() {
+        return new EnvironmentPriorityCalculator(25, 50, 0.2, 0, 1023, "adc");
+    }
+
 }

@@ -1,5 +1,7 @@
 package com.ares.mock;
 
+import com.ares.time.StorageTime;
+
 import com.ares.config.MockProperties;
 import com.ares.domain.dto.AlertDto;
 import com.ares.domain.dto.SensorDataDto;
@@ -22,7 +24,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
 import java.util.Random;
 import java.util.UUID;
 
@@ -65,8 +66,8 @@ public class MockSensorScheduler {
                             .password(passwordEncoder.encode(UUID.randomUUID().toString()))
                             .role(User.Role.ADMIN)
                             .status(User.UserStatus.APPROVED)
-                            .createdAt(LocalDateTime.now())
-                            .approvedAt(LocalDateTime.now())
+                            .createdAt(StorageTime.now())
+                            .approvedAt(StorageTime.now())
                             .build());
                     log.info("Mock 전용 미션 소유자 계정 생성 완료");
                     return newAdmin;
@@ -79,7 +80,7 @@ public class MockSensorScheduler {
                         .videoUrl("http://127.0.0.1:5000/video_feed")
                         .status(Robot.RobotStatus.ONLINE)
                         .usageStatus(Robot.UsageStatus.AVAILABLE)
-                        .createdAt(LocalDateTime.now())
+                        .createdAt(StorageTime.now())
                         .build()));
 
         // 3. 💡 리팩토링된 Mission 엔티티 필드에 맞춰 가상 미션 데이터 빌드
@@ -90,7 +91,7 @@ public class MockSensorScheduler {
                         .sigungu("구로구")
                         .dong("고척동")
                         .description("[MOCK AUTO] 가상 데이터 파이프라인 연동 테스트 실행 중")
-                        .startedAt(LocalDateTime.now())
+                        .startedAt(StorageTime.now())
                         .status(Mission.MissionStatus.IN_PROGRESS)
                         .build()));
 
@@ -107,7 +108,7 @@ public class MockSensorScheduler {
                         .build()));
         robot.setUsageStatus(Robot.UsageStatus.IN_USE);
         robot.setStatus(Robot.RobotStatus.ONLINE);
-        robot.setLastSeenAt(LocalDateTime.now());
+        robot.setLastSeenAt(StorageTime.now());
         robotRepository.save(robot);
         log.info("✅ Mock 미션 준비 완료 | missionId: {}, 할당 로봇: {}", missionId, robot.getRobotKey());
     }

@@ -29,6 +29,71 @@ import static org.mockito.Mockito.doThrow;
 class SensorServiceTest {
 
     @Test
+    void dhtAgeMustBeAnIntegerAndLegacyOmissionRemainsUnknown() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        for (String invalid : new String[]{"true", "false", "1.5", "\"0\"", "{}", "[]"}) {
+            assertThrows(com.fasterxml.jackson.core.JsonProcessingException.class,
+                    () -> mapper.readValue("{\"dht11\":{\"sampleAgeMs\":" + invalid + "}}", SensorDataDto.class));
+        }
+        for (String age : new String[]{"null", "0", "1500", "5000"}) {
+            SensorDataDto dto = mapper.readValue("{\"dht11\":{\"temperature\":30,\"humidity\":50,\"sampleAgeMs\":" + age + "}}", SensorDataDto.class);
+            assertEquals("null".equals(age) ? null : Long.valueOf(age), dto.getEnvironment().getSampleAgeMs());
+        }
+        SensorDataDto legacy = mapper.readValue("{\"dht11\":{\"temperature\":30,\"humidity\":50}}", SensorDataDto.class);
+        assertNull(legacy.getEnvironment().getSampleAgeMs());
+    }
+
+    @Test
+    void broadcastsIndependentDhtTimeAndNeverInventsMissingAge() {
+        for (Long age : new Long[]{null, 0L, 1500L, 5000L, 6000L}) {
+            SensorRealtimeStore store = new SensorRealtimeStore();
+            SensorService service = new SensorService(mock(SensorLogRepository.class), mock(ZoneRepository.class),
+                    mock(WebSocketPublisher.class), store);
+            SensorDataDto dto = new SensorDataDto();
+            dto.setRobotId("robot-age");
+            dto.setTimestamp(System.currentTimeMillis());
+            var environment = new SensorDataDto.EnvironmentPayload();
+            environment.setTemperature(30.0);
+            environment.setHumidity(50.0);
+            environment.setSampleAgeMs(age);
+            dto.setEnvironment(environment);
+            assertTrue(service.process(dto));
+            var broadcast = store.getLatest(dto.getRobotId()).orElseThrow();
+            assertEquals(dto.getTimestamp(), broadcast.getMeasuredAt());
+            assertEquals(age == null ? null : dto.getTimestamp() - age, broadcast.getEnvironmentMeasuredAt());
+        }
+    }
+
+    @Test
+    void rejectsInvalidDhtAgeAndOutOfRangeAdcWithoutRejectingValidEndpoints() {
+        SensorService service = new SensorService(mock(SensorLogRepository.class), mock(ZoneRepository.class),
+                mock(WebSocketPublisher.class), new SensorRealtimeStore());
+        SensorDataDto dto = new SensorDataDto();
+        dto.setRobotId("robot-invalid-age");
+        dto.setTimestamp(System.currentTimeMillis());
+        var environment = new SensorDataDto.EnvironmentPayload();
+        dto.setEnvironment(environment);
+        for (long age : new long[]{-1L, 300001L, Long.MAX_VALUE}) {
+            environment.setSampleAgeMs(age);
+            assertThrows(IllegalArgumentException.class, () -> service.process(dto));
+        }
+        dto.setEnvironment(null);
+        var gas = new SensorDataDto.GasPayload();
+        dto.setGas(gas);
+        for (String unit : new String[]{"adc", "ADC"}) {
+            gas.setUnit(unit);
+            gas.setLevel(1024.0);
+            assertThrows(IllegalArgumentException.class, () -> service.process(dto));
+        }
+        for (double valid : new double[]{0.0, 1023.0}) {
+            dto.setRobotId("robot-adc-" + valid);
+            gas.setLevel(valid);
+            assertTrue(service.process(dto));
+        }
+    }
+
+
+    @Test
     void doesNotPersistIdleRobotSensorWithoutMission() {
         SensorLogRepository sensorLogs = mock(SensorLogRepository.class);
         SensorRealtimeStore realtimeStore = new SensorRealtimeStore();
@@ -159,6 +224,8 @@ class SensorServiceTest {
         gyro.setAccelZ(9.80665);
         dto.setGyro(gyro);
         SensorDataDto.PosturePayload posture = new SensorDataDto.PosturePayload();
+        posture.setImuEnabled(true);
+        posture.setBusFault(false);
         posture.setRoll(2.5);
         posture.setPitch(-1.25);
         posture.setState("ACTIVE");
@@ -177,6 +244,8 @@ class SensorServiceTest {
 
         SensorBroadcastDto latest = realtimeStore.getLatest("robot-posture").orElseThrow();
         assertEquals(9.80665, latest.getAccelZ());
+        assertEquals(true, latest.getPosture().getImuEnabled());
+        assertEquals(false, latest.getPosture().getBusFault());
         assertEquals("ACTIVE", latest.getPosture().getState());
         assertEquals(2.5, latest.getPosture().getRoll());
         assertEquals(measuredAt - 8L, latest.getPosture().getMeasuredAt());
@@ -261,6 +330,40 @@ class SensorServiceTest {
         assertEquals("INVALID", latest.getPosture().getCompensationState());
         assertEquals(0.5, latest.getPosture().getCompensationScale());
         assertEquals(1.0, latest.getPosture().getAppliedRoll());
+    }
+
+    @Test
+    void preservesExplicitlyDisabledImuDiagnostic() {
+        SensorRealtimeStore realtimeStore = new SensorRealtimeStore();
+        SensorService service = new SensorService(
+                mock(SensorLogRepository.class), mock(ZoneRepository.class),
+                mock(WebSocketPublisher.class), realtimeStore);
+        SensorDataDto dto = new SensorDataDto();
+        dto.setRobotId("robot-imu-off");
+        dto.setTimestamp(System.currentTimeMillis());
+        SensorDataDto.PosturePayload posture = new SensorDataDto.PosturePayload();
+        posture.setImuEnabled(false);
+        posture.setBusFault(false);
+        posture.setState("DISABLED");
+        posture.setSampleAgeMs(0L);
+        posture.setSequence(0L);
+        posture.setSampleRateHz(0.0);
+        posture.setConsecutiveFailures(0);
+        posture.setCompensationEnabled(false);
+        posture.setCompensationState("DISABLED");
+        posture.setCompensationScale(0.0);
+        posture.setAppliedRoll(0.0);
+        posture.setAppliedPitch(0.0);
+        dto.setPosture(posture);
+
+        service.process(dto);
+
+        SensorBroadcastDto.PosturePayload latest = realtimeStore
+                .getLatest("robot-imu-off").orElseThrow().getPosture();
+        assertEquals(false, latest.getImuEnabled());
+        assertEquals(false, latest.getBusFault());
+        assertEquals("DISABLED", latest.getState());
+        assertEquals(0.0, latest.getSampleRateHz());
     }
 
     @Test

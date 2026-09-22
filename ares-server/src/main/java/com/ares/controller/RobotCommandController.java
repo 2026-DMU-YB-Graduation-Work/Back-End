@@ -1,5 +1,7 @@
 package com.ares.controller;
 
+import com.ares.time.StorageTime;
+
 import com.ares.service.RobotCommandService;
 import com.ares.service.RobotControlLeaseService;
 import com.ares.domain.entity.Robot;
@@ -58,7 +60,7 @@ public class RobotCommandController {
 
     /**
      * 이동 명령: WALK/BACKWARD/TURN_LEFT/TURN_RIGHT/STRAFE_LEFT/STRAFE_RIGHT/
-     * MOVE_VECTOR:x,y/STOP. 벡터는 planner 좌표계(-X=카메라 전진, +Y=왼쪽)이며 크기 1 이하이다.
+     * MOVE_VECTOR:x,y/STOP. 벡터는 planner 좌표계(-X=카메라 전진, -Y=카메라 왼쪽)이며 크기 1 이하이다.
      */
     @PostMapping("/move")
     public ResponseEntity<?> sendMoveCommand(
@@ -108,7 +110,7 @@ public class RobotCommandController {
                 || robot.isMovementInhibited()
                 || robot.getLastSeenAt() == null
                 || robot.getLastSeenAt().isBefore(
-                        java.time.LocalDateTime.now().minusSeconds(5)))) {
+                        StorageTime.now().minusSeconds(5)))) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("error", "Robot is not recently ready or is safety-locked"));
         }
@@ -219,8 +221,8 @@ public class RobotCommandController {
             case "BACK", "REVERSE", "S" -> "BACKWARD";
             case "LEFT", "A" -> "TURN_LEFT";
             case "RIGHT", "D" -> "TURN_RIGHT";
-            case "STRAFE_LEFT", "Q" -> "MOVE_VECTOR:0.000,1.000";
-            case "STRAFE_RIGHT", "E" -> "MOVE_VECTOR:0.000,-1.000";
+            case "STRAFE_LEFT", "Q" -> "MOVE_VECTOR:0.000,-1.000";
+            case "STRAFE_RIGHT", "E" -> "MOVE_VECTOR:0.000,1.000";
             case "IDLE", "EMERGENCY_STOP" -> "STOP";
             default -> value;
         };
@@ -238,7 +240,21 @@ public class RobotCommandController {
             if (!Double.isFinite(magnitude) || magnitude < 0.05 || magnitude > 1.000001) {
                 return null;
             }
-            return String.format(Locale.ROOT, "MOVE_VECTOR:%.3f,%.3f", x, y);
+            // Quantization must preserve the accepted magnitude range on the Pi.
+            // Use the same signed thousandths and tie-breaking as gait.py.
+            int[] milli = {
+                    (int) Math.copySign(Math.floor(Math.abs(x) * 1000 + 0.5), x),
+                    (int) Math.copySign(Math.floor(Math.abs(y) * 1000 + 0.5), y)
+            };
+            int squared = milli[0] * milli[0] + milli[1] * milli[1];
+            while (squared < 2500 || squared > 1_000_000) {
+                int axis = Math.abs(milli[0]) >= Math.abs(milli[1]) ? 0 : 1;
+                int direction = milli[axis] >= 0 ? 1 : -1;
+                milli[axis] += squared < 2500 ? direction : -direction;
+                squared = milli[0] * milli[0] + milli[1] * milli[1];
+            }
+            return String.format(Locale.ROOT, "MOVE_VECTOR:%.3f,%.3f",
+                    milli[0] / 1000.0, milli[1] / 1000.0);
         } catch (NumberFormatException exception) {
             return null;
         }

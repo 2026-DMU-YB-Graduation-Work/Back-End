@@ -57,4 +57,21 @@ public class SurvivorMark {
     @Column(name = "bbox_height")
     private Double bboxHeight;
 
+    // Immutable environment observed at detection time; older rows remain unassessed.
+    private Double priorityScore;
+    @Column(length = 16)
+    private String priorityStatus;
+    @Column(length = 64)
+    private String priorityReason;
+    @Column(length = 64)
+    private String priorityModel;
+    private Double environmentTemperature;
+    private Double environmentHumidity;
+    private Double environmentGasLevel;
+    @Column(length = 16)
+    private String environmentGasUnit;
+    private Long environmentMeasuredAt;
+    @Column(name = "environment_dht_measured_at")
+    private Long environmentDhtMeasuredAt;
+
 }

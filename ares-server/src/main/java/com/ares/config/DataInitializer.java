@@ -1,5 +1,7 @@
 package com.ares.config;
 
+import com.ares.time.StorageTime;
+
 import com.ares.domain.entity.User;
 import com.ares.domain.entity.User.UserStatus;
 import com.ares.repository.UserRepository;
@@ -10,7 +12,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
 
 @Component
 @RequiredArgsConstructor
@@ -47,8 +48,8 @@ public class DataInitializer implements CommandLineRunner {
                         .name("System Administrator")
                         .role(User.Role.ADMIN)
                         .status(UserStatus.APPROVED)
-                        .createdAt(LocalDateTime.now())
-                        .approvedAt(LocalDateTime.now())
+                        .createdAt(StorageTime.now())
+                        .approvedAt(StorageTime.now())
                         .build();
         userRepository.saveAndFlush(adminUser);
         log.info("초기 관리자 계정을 생성했습니다: {}", bootstrapAdminUsername);

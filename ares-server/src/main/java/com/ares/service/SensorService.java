@@ -107,9 +107,12 @@ public class SensorService {
         if (dto.getEnvironment() != null) {
             requireRange(dto.getEnvironment().getTemperature(), -50.0, 100.0, "temperature");
             requireRange(dto.getEnvironment().getHumidity(), 0.0, 100.0, "humidity");
+            requireLongRange(dto.getEnvironment().getSampleAgeMs(), 0L, 300_000L,
+                    "environment.sampleAgeMs");
         }
         if (dto.getGas() != null) {
-            requireRange(dto.getGas().getLevel(), 0.0, 1_000_000.0, "gas");
+            requireRange(dto.getGas().getLevel(), 0.0,
+                    "adc".equalsIgnoreCase(dto.getGas().getUnit()) ? 1023.0 : 1_000_000.0, "gas");
         }
         if (dto.getGyro() != null) {
             requireRange(dto.getGyro().getGyroX(), -2_000.0, 2_000.0, "gyroX");
@@ -124,7 +127,13 @@ public class SensorService {
             SensorDataDto.PosturePayload posture = dto.getPosture();
             requireRange(posture.getRoll(), -180.0, 180.0, "posture.roll");
             requireRange(posture.getPitch(), -180.0, 180.0, "posture.pitch");
-            requireRange(posture.getSampleRateHz(), 1.0, 1_000.0, "posture.sampleRateHz");
+            if (Boolean.FALSE.equals(posture.getImuEnabled())) {
+                requireRange(posture.getSampleRateHz(), 0.0, 0.0,
+                        "posture.sampleRateHz");
+            } else {
+                requireRange(posture.getSampleRateHz(), 1.0, 1_000.0,
+                        "posture.sampleRateHz");
+            }
             requireLongRange(posture.getSampleAgeMs(), 0L, 300_000L, "posture.sampleAgeMs");
             requireLongRange(posture.getSequence(), 0L, 0xffff_ffffL, "posture.sequence");
             if (posture.getConsecutiveFailures() != null
@@ -136,6 +145,7 @@ public class SensorService {
             if (posture.getState() != null && !POSTURE_STATES.contains(posture.getState())) {
                 throw new IllegalArgumentException("지원하지 않는 posture.state입니다.");
             }
+            validateImuSnapshot(posture);
             if (posture.getCompensationState() != null
                     && !COMPENSATION_STATES.contains(posture.getCompensationState())) {
                 throw new IllegalArgumentException(
@@ -187,6 +197,22 @@ public class SensorService {
         }
         // INVALID may intentionally retain the last ACK-proven non-zero
         // correction because the PCA9685 keeps the last accepted PWM frame.
+    }
+
+    private void validateImuSnapshot(SensorDataDto.PosturePayload posture) {
+        if (Boolean.FALSE.equals(posture.getImuEnabled())) {
+            if (!"DISABLED".equals(posture.getState())
+                    || posture.getRoll() != null || posture.getPitch() != null
+                    || (posture.getSampleRateHz() != null
+                    && posture.getSampleRateHz() != 0.0)) {
+                throw new IllegalArgumentException(
+                        "비활성 IMU snapshot은 DISABLED, null 각도, 0 Hz여야 합니다.");
+            }
+        } else if (Boolean.TRUE.equals(posture.getImuEnabled())
+                && "DISABLED".equals(posture.getState())) {
+            throw new IllegalArgumentException(
+                    "활성 IMU snapshot은 DISABLED 상태일 수 없습니다.");
+        }
     }
 
     private void requireRange(Double value, double minimum, double maximum, String field) {
@@ -244,6 +270,11 @@ public class SensorService {
                 .timestamp(measuredTimestamp)
                 .measuredAt(measuredAt)
                 .receivedAt(receivedAt)
+                .environmentMeasuredAt(dto.getEnvironment() != null
+                        && dto.getEnvironment().getTemperature() != null
+                        && dto.getEnvironment().getHumidity() != null
+                        && dto.getEnvironment().getSampleAgeMs() != null
+                        ? measuredAt - dto.getEnvironment().getSampleAgeMs() : null)
                 .gyroX(dto.getGyro() != null ? dto.getGyro().getGyroX() : null)
                 .gyroY(dto.getGyro() != null ? dto.getGyro().getGyroY() : null)
                 .gyroZ(dto.getGyro() != null ? dto.getGyro().getGyroZ() : null)
@@ -279,6 +310,8 @@ public class SensorService {
                 ? sensorMeasuredAt
                 : sensorMeasuredAt - posture.getSampleAgeMs();
         return SensorBroadcastDto.PosturePayload.builder()
+                .imuEnabled(posture.getImuEnabled())
+                .busFault(posture.getBusFault())
                 .roll(posture.getRoll())
                 .pitch(posture.getPitch())
                 .state(posture.getState())

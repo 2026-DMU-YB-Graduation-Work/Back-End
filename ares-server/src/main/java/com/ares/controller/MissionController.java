@@ -1,5 +1,7 @@
 package com.ares.controller;
 
+import com.ares.time.StorageTime;
+
 import com.ares.domain.entity.Mission;
 import com.ares.domain.entity.Robot;
 import com.ares.domain.entity.User;
@@ -112,7 +114,7 @@ public class MissionController {
                 .sigungu(sigungu)
                 .dong(dong)
                 .description(description)
-                .startedAt(LocalDateTime.now())
+                .startedAt(StorageTime.now())
                 .status(Mission.MissionStatus.IN_PROGRESS)
                 .build());
 
@@ -214,7 +216,7 @@ public class MissionController {
                         return ResponseEntity.status(409).body("진행 중인 미션만 종료할 수 있습니다.");
                     }
                     mission.setStatus(Mission.MissionStatus.COMPLETED);
-                    mission.setEndedAt(LocalDateTime.now());
+                    mission.setEndedAt(StorageTime.now());
                     mission.getZones().forEach(zone -> {
                         releaseRobot(zone.getRobotId());
                         archiveAssignment(zone);
@@ -273,7 +275,7 @@ public class MissionController {
         if (robotResult.isEmpty()) return ResponseEntity.notFound().build();
         Robot robot = robotResult.get();
 
-        LocalDateTime livenessCutoff = LocalDateTime.now().minusSeconds(5);
+        LocalDateTime livenessCutoff = StorageTime.now().minusSeconds(5);
         if (robot.getStatus() != Robot.RobotStatus.ONLINE
                 || !robot.isHardwareReady()
                 || robot.isMovementInhibited()

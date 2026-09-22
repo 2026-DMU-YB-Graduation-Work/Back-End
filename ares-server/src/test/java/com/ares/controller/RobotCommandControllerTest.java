@@ -1,5 +1,7 @@
 package com.ares.controller;
 
+import com.ares.time.StorageTime;
+
 import com.ares.domain.entity.Zone;
 import com.ares.mqtt.MqttPublisher;
 import com.ares.service.RobotCommandService;
@@ -40,7 +42,7 @@ class RobotCommandControllerTest {
                 List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
         when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
                 Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
-                        .hardwareReady(true).lastSeenAt(java.time.LocalDateTime.now()).build()));
+                        .hardwareReady(true).lastSeenAt(StorageTime.now()).build()));
         when(zones.existsByRobotIdAndOperatorAndStatus(
                 "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
         when(publisher.publish(eq("robot-01"), any())).thenReturn(true);
@@ -61,6 +63,87 @@ class RobotCommandControllerTest {
     }
 
     @Test
+    void cameraRelativeAliasesPreserveWasdAndMapLeftToNegativePlannerY() {
+        MqttPublisher publisher = mock(MqttPublisher.class);
+        RobotRepository robots = mock(RobotRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        RobotControlLeaseService leases = new RobotControlLeaseService();
+        RobotCommandController controller = new RobotCommandController(
+                new RobotCommandService(publisher, leases,
+                        mock(com.ares.service.RobotSafetyService.class)),
+                robots, zones, leases);
+        var auth = new UsernamePasswordAuthenticationToken(
+                "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
+        when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
+                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
+                        .hardwareReady(true).lastSeenAt(StorageTime.now()).build()));
+        when(zones.existsByRobotIdAndOperatorAndStatus(
+                "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
+        when(publisher.publish(eq("robot-01"), any())).thenReturn(true);
+        String[][] cases = {
+                {"W", "WALK"}, {"S", "BACKWARD"},
+                {"A", "TURN_LEFT"}, {"D", "TURN_RIGHT"},
+                {"Q", "MOVE_VECTOR:0.000,-1.000"},
+                {"STRAFE_LEFT", "MOVE_VECTOR:0.000,-1.000"},
+                {"E", "MOVE_VECTOR:0.000,1.000"},
+                {"STRAFE_RIGHT", "MOVE_VECTOR:0.000,1.000"},
+                // Explicit planner vectors keep their original coordinate contract.
+                {"MOVE_VECTOR:0,1", "MOVE_VECTOR:0.000,1.000"},
+                {"MOVE_VECTOR:0,-1", "MOVE_VECTOR:0.000,-1.000"}
+        };
+        long issuedAt = System.currentTimeMillis();
+        for (String[] sample : cases) {
+            ResponseEntity<?> result = controller.sendMoveCommand(
+                    "robot-01", Map.of("gait", sample[0], "issuedAt", issuedAt++,
+                            "controlSession", "session-one"), auth);
+            assertEquals(200, result.getStatusCode().value(), sample[0]);
+            assertEquals(sample[1], ((Map<?, ?>) result.getBody()).get("gait"));
+        }
+        verify(publisher, times(cases.length)).publish(eq("robot-01"), any());
+    }
+
+    @Test
+    void vectorBoundarySerializationRemainsAcceptedAndIdempotent() {
+        MqttPublisher publisher = mock(MqttPublisher.class);
+        RobotRepository robots = mock(RobotRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        RobotControlLeaseService leases = new RobotControlLeaseService();
+        RobotCommandController controller = new RobotCommandController(
+                new RobotCommandService(publisher, leases,
+                        mock(com.ares.service.RobotSafetyService.class)),
+                robots, zones, leases);
+        var auth = new UsernamePasswordAuthenticationToken(
+                "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
+        when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
+                Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
+                        .hardwareReady(true).lastSeenAt(StorageTime.now()).build()));
+        when(zones.existsByRobotIdAndOperatorAndStatus(
+                "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
+        when(publisher.publish(eq("robot-01"), any())).thenReturn(true);
+        // These wire expectations are also checked by RaspberryPi/test_gait.py.
+        String[][] cases = {
+                {"MOVE_VECTOR:0.03535534,0.03535534", "MOVE_VECTOR:0.036,0.035"},
+                {"MOVE_VECTOR:-0.03535534,-0.03535534", "MOVE_VECTOR:-0.036,-0.035"},
+                {"MOVE_VECTOR:0.999847695,0.017452406", "MOVE_VECTOR:0.999,0.017"},
+                {"MOVE_VECTOR:-0.017452406,-0.999847695", "MOVE_VECTOR:-0.017,-0.999"}
+        };
+        long issuedAt = System.currentTimeMillis();
+        for (String[] sample : cases) {
+            ResponseEntity<?> accepted = controller.sendMoveCommand(
+                    "robot-01", Map.of("gait", sample[0], "issuedAt", issuedAt++,
+                            "controlSession", "session-one"), auth);
+            assertEquals(200, accepted.getStatusCode().value(), sample[0]);
+            String encoded = (String) ((Map<?, ?>) accepted.getBody()).get("gait");
+            assertEquals(sample[1], encoded);
+            ResponseEntity<?> repeated = controller.sendMoveCommand(
+                    "robot-01", Map.of("gait", encoded, "issuedAt", issuedAt++,
+                            "controlSession", "session-one"), auth);
+            assertEquals(200, repeated.getStatusCode().value(), encoded);
+            assertEquals(encoded, ((Map<?, ?>) repeated.getBody()).get("gait"));
+        }
+    }
+
+    @Test
     void rejectsFractionalIssuedAt() {
         MqttPublisher publisher = mock(MqttPublisher.class);
         RobotRepository robots = mock(RobotRepository.class);
@@ -73,7 +156,7 @@ class RobotCommandControllerTest {
                 "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
         when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
                 Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
-                        .hardwareReady(true).lastSeenAt(java.time.LocalDateTime.now()).build()));
+                        .hardwareReady(true).lastSeenAt(StorageTime.now()).build()));
         when(zones.existsByRobotIdAndOperatorAndStatus(
                 "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
 
@@ -98,7 +181,7 @@ class RobotCommandControllerTest {
 
         when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
                 Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
-                        .hardwareReady(true).lastSeenAt(java.time.LocalDateTime.now()).build()));
+                        .hardwareReady(true).lastSeenAt(StorageTime.now()).build()));
         when(zones.existsByRobotIdAndOperatorAndStatus(
                 "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
         when(publisher.publish(eq("robot-01"), any())).thenReturn(true);
@@ -129,7 +212,7 @@ class RobotCommandControllerTest {
                 "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
         when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
                 Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
-                        .hardwareReady(true).lastSeenAt(java.time.LocalDateTime.now()).build()));
+                        .hardwareReady(true).lastSeenAt(StorageTime.now()).build()));
         when(zones.existsByRobotIdAndOperatorAndStatus(
                 "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);
         when(publisher.publish(eq("robot-01"), any())).thenReturn(true);
@@ -184,7 +267,7 @@ class RobotCommandControllerTest {
                 "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
         when(robots.findByRobotKey("robot-01")).thenReturn(java.util.Optional.of(
                 Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
-                        .hardwareReady(true).lastSeenAt(java.time.LocalDateTime.now())
+                        .hardwareReady(true).lastSeenAt(StorageTime.now())
                         .movementInhibited(true).build()));
         when(zones.existsByRobotIdAndOperatorAndStatus(
                 "robot-01", "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(true);

@@ -1,5 +1,7 @@
 package com.ares.controller;
 
+import com.ares.time.StorageTime;
+
 import com.ares.domain.entity.Mission;
 import com.ares.domain.entity.Robot;
 import com.ares.domain.entity.Zone;
@@ -42,7 +44,7 @@ class MissionControllerTest {
         Zone zone = Zone.builder().id(2L).mission(mission).status(Zone.ZoneStatus.READY).build();
         Robot inhibited = Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
                 .hardwareReady(true).movementInhibited(true)
-                .lastSeenAt(java.time.LocalDateTime.now())
+                .lastSeenAt(StorageTime.now())
                 .usageStatus(Robot.UsageStatus.AVAILABLE).build();
         when(users.findByUsername("operator1")).thenReturn(Optional.of(
                 User.builder().username("operator1").status(User.UserStatus.APPROVED).build()));
@@ -74,7 +76,7 @@ class MissionControllerTest {
         Mission mission = Mission.builder().id(1L).status(Mission.MissionStatus.IN_PROGRESS).build();
         Zone zone = Zone.builder().id(2L).mission(mission).status(Zone.ZoneStatus.READY).build();
         Robot stale = Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
-                .hardwareReady(true).lastSeenAt(java.time.LocalDateTime.now().minusSeconds(6))
+                .hardwareReady(true).lastSeenAt(StorageTime.now().minusSeconds(6))
                 .usageStatus(Robot.UsageStatus.AVAILABLE).build();
         when(users.findByUsername("operator1")).thenReturn(Optional.of(
                 User.builder().username("operator1").status(User.UserStatus.APPROVED).build()));
@@ -115,7 +117,7 @@ class MissionControllerTest {
                 .operator("operator1").robotId("robot-old").status(Zone.ZoneStatus.RUNNING).build();
         Robot oldRobot = Robot.builder().robotKey("robot-old").usageStatus(Robot.UsageStatus.IN_USE).build();
         Robot newRobot = Robot.builder().robotKey("robot-new").status(Robot.RobotStatus.ONLINE)
-                .hardwareReady(true).lastSeenAt(java.time.LocalDateTime.now())
+                .hardwareReady(true).lastSeenAt(StorageTime.now())
                 .usageStatus(Robot.UsageStatus.AVAILABLE).build();
         User operator = User.builder().username("operator1").status(User.UserStatus.APPROVED).build();
 

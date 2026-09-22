@@ -344,6 +344,10 @@ class RobotCommandServiceTest {
         assertFalse(service.acceptCommandResult("robot-02", "cmd-1", 100L, "WALK", "RECEIVED"));
         assertFalse(service.acceptCommandResult("robot-01", "cmd-1", 101L, "WALK", "RECEIVED"));
         assertFalse(service.acceptCommandResult("robot-01", "cmd-1", 100L, "STOP", "RECEIVED"));
+        assertTrue(service.acceptCommandResult("robot-01", "cmd-1", 100L, "WALK", "RECEIVED"));
+        assertFalse(service.acceptCommandResult("robot-01", "cmd-1", 101L, "WALK", "APPLIED"));
+        assertFalse(service.acceptCommandResult("robot-01", "cmd-1", 100L, "STOP", "FAILED"));
+        assertTrue(service.acceptCommandResult("robot-01", "cmd-1", 100L, "WALK", "APPLIED"));
     }
 
     @Test

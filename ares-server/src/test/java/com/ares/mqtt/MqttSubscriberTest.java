@@ -9,6 +9,8 @@ import com.ares.repository.SurvivorMarkRepository;
 import com.ares.repository.ZoneRepository;
 import com.ares.service.SensorService;
 import com.ares.service.SurvivorService;
+import com.ares.service.SensorRealtimeStore;
+import com.ares.service.EnvironmentPriorityCalculator;
 import com.ares.service.SurvivorMarkWriter;
 import com.ares.service.RobotCommandService;
 import com.ares.service.RobotControlLeaseService;
@@ -63,7 +65,7 @@ class MqttSubscriberTest {
         doThrow(new IllegalStateException("STOMP unavailable"))
                 .doNothing().when(webSocket).broadcastAlert(any());
         SurvivorService survivors = new SurvivorService(
-                marks, zones, webSocket, new SurvivorMarkWriter(marks));
+                marks, zones, webSocket, new SurvivorMarkWriter(marks), new SensorRealtimeStore(), new EnvironmentPriorityCalculator(25, 50, 0.2, 0, 1023, "adc"));
         RobotRepository robots = mock(RobotRepository.class);
         when(robots.findByRobotKey("robot-01")).thenReturn(Optional.of(
                 Robot.builder().robotKey("robot-01").build()));
@@ -173,7 +175,8 @@ class MqttSubscriberTest {
                  "distance":{"front":42,"unit":"cm"},
                  "gas":{"level":120,"unit":"adc"},
                  "dht11":{"temperature":24.5,"humidity":51.0},
-                 "posture":{"roll":1.25,"pitch":-2.5,"state":"ACTIVE",
+                 "posture":{"imuEnabled":true,"busFault":false,
+                            "roll":1.25,"pitch":-2.5,"state":"ACTIVE",
                             "sampleAgeMs":4,"sequence":4294967295,
                             "sampleRateHz":100.0,"consecutiveFailures":0,
                             "compensationEnabled":true,"compensationState":"ACTIVE",
@@ -190,6 +193,8 @@ class MqttSubscriberTest {
         SensorDataDto decoded = captor.getValue();
         assertEquals(9.80665, decoded.getGyro().getAccelZ());
         assertNotNull(decoded.getPosture());
+        assertEquals(true, decoded.getPosture().getImuEnabled());
+        assertEquals(false, decoded.getPosture().getBusFault());
         assertEquals("ACTIVE", decoded.getPosture().getState());
         assertEquals(4_294_967_295L, decoded.getPosture().getSequence());
         assertEquals(true, decoded.getPosture().getCompensationEnabled());

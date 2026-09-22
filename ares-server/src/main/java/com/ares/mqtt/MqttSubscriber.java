@@ -1,5 +1,7 @@
 package com.ares.mqtt;
 
+import com.ares.time.StorageTime;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -186,7 +188,7 @@ public class MqttSubscriber {
                         robot.getRobotKey(), reportedAt);
                 return;
             }
-            LocalDateTime receivedAt = LocalDateTime.now();
+            LocalDateTime receivedAt = StorageTime.now();
             if (robotStatusService != null) {
                 if (offlineLwt) {
                     RobotStatusSnapshotDto snapshot = robotStatusService.applyOfflineLwt(
@@ -219,13 +221,13 @@ public class MqttSubscriber {
     private void touchRobotFromSensor(Robot robot, long measuredAt) {
         if (robotStatusService != null) {
             RobotStatusSnapshotDto snapshot = robotStatusService.touchFromFreshSensor(
-                    robot.getRobotKey(), measuredAt, LocalDateTime.now());
+                    robot.getRobotKey(), measuredAt, StorageTime.now());
             broadcastStatusSnapshot(snapshot);
             return;
         }
         robotRepository.touchAndRecoverOffline(
                 robot.getRobotKey(), Robot.RobotStatus.OFFLINE,
-                Robot.RobotStatus.ONLINE, LocalDateTime.now());
+                Robot.RobotStatus.ONLINE, StorageTime.now());
         Robot.RobotStatus fallback = robot.getStatus() == Robot.RobotStatus.OFFLINE
                 ? Robot.RobotStatus.ONLINE : robot.getStatus();
         if (fallback == null) fallback = Robot.RobotStatus.ONLINE;

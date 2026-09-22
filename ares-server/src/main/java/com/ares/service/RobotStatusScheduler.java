@@ -1,5 +1,7 @@
 package com.ares.service;
 
+import com.ares.time.StorageTime;
+
 import com.ares.domain.entity.Robot;
 import com.ares.repository.RobotRepository;
 import com.ares.websocket.WebSocketPublisher;
@@ -19,7 +21,7 @@ public class RobotStatusScheduler {
 
     @Scheduled(fixedDelay = 5000)
     public void markStaleRobotsOffline() {
-        LocalDateTime cutoff = LocalDateTime.now().minusSeconds(10);
+        LocalDateTime cutoff = StorageTime.now().minusSeconds(10);
         for (String robotId : robotRepository.findRobotKeysByStatusAndLastSeenAtBefore(
                 Robot.RobotStatus.ONLINE, cutoff)) {
             robotStatusService.markOfflineIfStale(robotId, cutoff).ifPresent(snapshot ->

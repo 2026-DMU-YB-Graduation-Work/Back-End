@@ -1,5 +1,7 @@
 package com.ares.service;
 
+import com.ares.time.StorageTime;
+
 import com.ares.domain.dto.AuthDto;
 import com.ares.domain.entity.User;
 import com.ares.repository.UserRepository;
@@ -12,7 +14,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.dao.DataIntegrityViolationException;
 import com.ares.domain.entity.User.UserStatus;
 
-import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -102,7 +103,7 @@ public class AuthService {
                     // 공개 회원가입으로 관리자 권한을 요청할 수 없게 한다.
                     .role(User.Role.OPERATOR)
                     .status(UserStatus.PENDING)
-                    .createdAt(LocalDateTime.now())
+                    .createdAt(StorageTime.now())
                     .build());
         } catch (DataIntegrityViolationException exception) {
             throw new IllegalArgumentException("이미 존재하는 계정입니다: " + username);

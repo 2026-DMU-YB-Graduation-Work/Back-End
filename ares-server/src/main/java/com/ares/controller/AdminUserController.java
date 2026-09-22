@@ -1,5 +1,7 @@
 package com.ares.controller;
 
+import com.ares.time.StorageTime;
+
 import com.ares.domain.entity.User;
 import com.ares.domain.entity.User.UserStatus;
 import com.ares.repository.UserRepository;
@@ -32,7 +34,7 @@ public class AdminUserController {
             return ResponseEntity.status(409).body(Map.of("error", "승인 대기 계정만 승인할 수 있습니다."));
         }
         user.setStatus(UserStatus.APPROVED);
-        user.setApprovedAt(LocalDateTime.now());
+        user.setApprovedAt(StorageTime.now());
         user.setRejectionReason(null);
         userRepository.save(user);
         return ResponseEntity.ok(Map.of("message", user.getUsername() + " 계정이 승인되었습니다."));

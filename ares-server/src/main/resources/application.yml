@@ -15,7 +15,6 @@ spring:
       properties:
         hibernate:
           format_sql: true
-          dialect: org.hibernate.dialect.MySQL8Dialect
 
 mqtt:
   broker-url: ${ARES_MQTT_BROKER_URL:ssl://localhost:8883}
@@ -50,6 +49,14 @@ jwt:
   expiration-ms: 86400000   # 24시간
 
 ares:
+  # Uncalibrated ordering examples, not medical thresholds or survival probabilities.
+  priority:
+    temp-baseline: ${ARES_PRIORITY_TEMP_BASELINE:25}
+    temp-upper: ${ARES_PRIORITY_TEMP_UPPER:50}
+    humidity-boost: ${ARES_PRIORITY_HUMIDITY_BOOST:0.2}
+    gas-baseline: ${ARES_PRIORITY_GAS_BASELINE:0}
+    gas-upper: ${ARES_PRIORITY_GAS_UPPER:1023}
+    gas-unit: ${ARES_PRIORITY_GAS_UNIT:adc}
   allowed-origins: ${ARES_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   video:
     access-key: ${ARES_VIDEO_ACCESS_KEY}

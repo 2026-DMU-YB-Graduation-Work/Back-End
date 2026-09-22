@@ -1,5 +1,7 @@
 package com.ares.service;
 
+import com.ares.time.StorageTime;
+
 import com.ares.domain.entity.Robot;
 import com.ares.repository.RobotRepository;
 import com.ares.websocket.WebSocketPublisher;
@@ -28,7 +30,7 @@ class RobotStatusSchedulerTest {
         RobotStatusService statusService = mock(RobotStatusService.class);
         WebSocketPublisher webSocket = mock(WebSocketPublisher.class);
         RobotStatusScheduler scheduler = new RobotStatusScheduler(robots, statusService, webSocket);
-        LocalDateTime before = LocalDateTime.now().minusSeconds(10);
+        LocalDateTime before = StorageTime.now().minusSeconds(10);
         when(robots.findRobotKeysByStatusAndLastSeenAtBefore(
                 eq(Robot.RobotStatus.ONLINE), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(List.of("robot-01"));
@@ -43,7 +45,7 @@ class RobotStatusSchedulerTest {
         verify(robots).findRobotKeysByStatusAndLastSeenAtBefore(
                 org.mockito.ArgumentMatchers.eq(Robot.RobotStatus.ONLINE),
                 cutoff.capture());
-        LocalDateTime after = LocalDateTime.now().minusSeconds(10);
+        LocalDateTime after = StorageTime.now().minusSeconds(10);
         assertFalse(cutoff.getValue().isBefore(before));
         assertTrue(cutoff.getValue().isBefore(after) || cutoff.getValue().isEqual(after));
         @SuppressWarnings("unchecked")

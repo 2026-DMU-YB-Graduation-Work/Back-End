@@ -1,5 +1,7 @@
 package com.ares.service;
 
+import com.ares.time.StorageTime;
+
 import com.ares.domain.dto.AlertDto;
 import com.ares.domain.entity.Mission;
 import com.ares.domain.entity.SurvivorMark;
@@ -36,6 +38,8 @@ public class SurvivorService {
     private final ZoneRepository zoneRepository;
     private final WebSocketPublisher webSocketPublisher;
     private final SurvivorMarkWriter survivorMarkWriter;
+    private final SensorRealtimeStore sensorRealtimeStore;
+    private final EnvironmentPriorityCalculator priorityCalculator;
 
     /**
      * 라즈베리파이가 명시적으로 alert 토픽으로 발행한 생존자 감지 이벤트 처리
@@ -89,6 +93,11 @@ public class SurvivorService {
                 .bboxWidth(dto.getBoundingBox() == null ? null : dto.getBoundingBox().getWidth())
                 .bboxHeight(dto.getBoundingBox() == null ? null : dto.getBoundingBox().getHeight())
                 .build();
+
+        priorityCalculator.snapshot(mark, sensorRealtimeStore.getForDetection(
+                        dto.getRobotId(), dto.getMissionId(), dto.getTimestamp(),
+                        dto.getPositionMeasuredAt()).orElse(null),
+                dto.getTimestamp(), System.currentTimeMillis());
 
         try {
             // insert() commits (or fully rolls back) its independent transaction before
@@ -235,7 +244,7 @@ public class SurvivorService {
     }
 
     private LocalDateTime toLocalDateTime(Long epochMilli) {
-        if (epochMilli == null) return LocalDateTime.now();
+        if (epochMilli == null) return StorageTime.now();
         return LocalDateTime.ofInstant(Instant.ofEpochMilli(epochMilli), ZoneId.of("Asia/Seoul"));
     }
 

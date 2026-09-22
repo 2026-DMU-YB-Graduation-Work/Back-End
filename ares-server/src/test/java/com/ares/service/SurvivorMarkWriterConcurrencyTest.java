@@ -70,7 +70,7 @@ class SurvivorMarkWriterConcurrencyTest {
         long detectedAt = System.currentTimeMillis();
         WebSocketPublisher webSocket = mock(WebSocketPublisher.class);
         SurvivorService service = new SurvivorService(
-                repository, mock(ZoneRepository.class), webSocket, writer);
+                repository, mock(ZoneRepository.class), webSocket, writer, new SensorRealtimeStore(), defaultPriorityCalculator());
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);
@@ -100,7 +100,7 @@ class SurvivorMarkWriterConcurrencyTest {
         long detectedAt = System.currentTimeMillis();
         WebSocketPublisher webSocket = mock(WebSocketPublisher.class);
         SurvivorService service = new SurvivorService(
-                repository, mock(ZoneRepository.class), webSocket, writer);
+                repository, mock(ZoneRepository.class), webSocket, writer, new SensorRealtimeStore(), defaultPriorityCalculator());
         AlertDto first = alert(eventId, detectedAt);
         AlertDto conflicting = alert(eventId, detectedAt);
         conflicting.setDetectionConfidence(0.7);
@@ -181,4 +181,8 @@ class SurvivorMarkWriterConcurrencyTest {
         alert.setDetectionConfidence(0.9);
         return alert;
     }
+    private EnvironmentPriorityCalculator defaultPriorityCalculator() {
+        return new EnvironmentPriorityCalculator(25, 50, 0.2, 0, 1023, "adc");
+    }
+
 }
