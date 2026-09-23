@@ -1,53 +1,52 @@
 spring:
-
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
-
-
   datasource:
-    url: jdbc:h2:mem:testdb
+    url: jdbc:h2:mem:ares-test;MODE=MySQL;DB_CLOSE_DELAY=-1
     driver-class-name: org.h2.Driver
     username: sa
     password:
-
   jpa:
+    open-in-view: false
     hibernate:
-      ddl-auto: create
+      ddl-auto: create-drop
     database-platform: org.hibernate.dialect.H2Dialect
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
 
 mqtt:
   broker-url: tcp://localhost:1883
-  client-id: hexapod-spring-server
+  require-tls: false
+  require-auth: false
+  clean-session: true
+  client-id: hexapod-spring-test
   username:
   password:
+  trust-store:
+  trust-store-password:
+  trust-store-type: PKCS12
   topics:
     sensor: hexapod/+/sensors
-    alert:  hexapod/+/alert
+    alert: hexapod/+/alert
     status: hexapod/+/status
+    command-result: hexapod/+/command-result
 
 mock:
-  enabled: false
-  robot-id: robot-01
-  robot-name: "Ares-1"
+  enabled: true
+  robot-id: robot-test
+  robot-name: "Ares Test"
   interval-ms: 1000
-  survivor-rate: 0.05
+  detection-probability: 0.05
+
+ares:
+  allowed-origins: http://localhost:5173
+  video:
+    access-key: test-video-access-key-at-least-32-characters
+    allowed-hosts: 127.0.0.1
+
+jwt:
+  secret: test-only-secret-key-must-be-at-least-256-bits-long-for-hs256
+  expiration-ms: 86400000
 
 logging:
   level:
-    com.hexapod: INFO
-
-jwt:
-  secret: hexapod-secret-key-must-be-at-least-256-bits-long-for-hs256asdfasdfasdfasdfadsfasdfasdfasdf
-  expiration-ms: 86400000   # 24시간
-
-  datasource:
-    url: jdbc:h2:mem:testdb
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
-
-    jpa:
-      hibernate:
-        ddl-auto: create
-      database-platform: org.hibernate.dialect.H2Dialect
+    com.ares: WARN

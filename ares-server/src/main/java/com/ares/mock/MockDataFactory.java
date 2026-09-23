@@ -14,7 +14,7 @@ import java.util.Random;
  *   - 4개 웨이포인트를 순환하며 이동
  *   - 거리 센서는 랜덤 장애물 반영
  *   - 열화상/가스/소음은 노이즈 포함한 정상 범위 유지
- *   - survivorRate 가 임계값 초과 시 alert 이벤트 발생
+ *   - 설정된 확률에 따라 사람 탐지 alert 이벤트 발생
  */
 @Slf4j
 @Component
@@ -39,9 +39,8 @@ public class MockDataFactory {
         // ── 페이즈별 각속도 시뮬레이션 ──
         // 직진: gyroZ ≈ 0, 회전: gyroZ ≈ ±30 deg/s
         double gyroZ = simulateGyroZ();
-        heading += gyroZ * dt;
-        if (heading > 180) heading -= 360;
-        if (heading < -180) heading += 360;
+        heading = (heading + gyroZ * dt) % 360.0;
+        if (heading < 0.0) heading += 360.0;
         double rad = Math.toRadians(heading);
         posX += Math.cos(rad) * speed * dt;
         posY += Math.sin(rad) * speed * dt;
@@ -78,10 +77,6 @@ public class MockDataFactory {
         gas.setLevel(10.0 + random.nextDouble() * 10.0);
         dto.setGas(gas);
 
-        SensorDataDto.AiPayload ai = new SensorDataDto.AiPayload();
-        ai.setSurvivalRate(0.05 + random.nextDouble() * 0.20);
-        dto.setAi(ai);
-
         SensorDataDto.PositionPayload pos = new SensorDataDto.PositionPayload();
         pos.setPosX(posX);
         pos.setPosY(posY);
@@ -105,7 +100,7 @@ public class MockDataFactory {
         alert.setRobotId(robotId);
         alert.setMissionId(missionId);
         alert.setTimestamp(System.currentTimeMillis());
-        alert.setSurvivalRate(0.75 + random.nextDouble() * 0.24);
+        alert.setDetectionConfidence(0.75 + random.nextDouble() * 0.24);
 
 //        AlertDto.TriggerPayload triggers = new AlertDto.TriggerPayload();
 //        triggers.setCamera(random.nextBoolean());
@@ -115,8 +110,6 @@ public class MockDataFactory {
 //
 //        base.getThermal().setMaxTemp(36.5 + random.nextDouble() * 1.5);
 //        base.getSound().setLevel(65.0 + random.nextDouble() * 20.0);
-        base.getAi().setSurvivalRate(alert.getSurvivalRate());
-
         alert.setPosX(base.getPosition().getPosX()); // 현재 위치 복사[cite: 1]
         alert.setPosY(base.getPosition().getPosY());
         alert.setHeading(base.getPosition().getHeading());

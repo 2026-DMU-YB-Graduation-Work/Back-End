@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
+import java.util.Map;
 
 @Slf4j
 @Component
@@ -21,9 +22,8 @@ public class WebSocketPublisher {
     public void broadcastSensor(SensorBroadcastDto dto) {
         String destination = "/topic/sensors/" + dto.getRobotId();
         messaging.convertAndSend(destination, dto);
-        messaging.convertAndSend("/topic/sensors", dto);
-        log.info(
-                "WebSocket 센서 브로드캐스트 | robotId: {} | destinations: {}, /topic/sensors",
+        log.debug(
+                "WebSocket 센서 브로드캐스트 | robotId: {} | destination: {}",
                 dto.getRobotId(),
                 destination
         );
@@ -37,7 +37,11 @@ public class WebSocketPublisher {
     public void broadcastAlert(AlertDto dto) {
         String destination = "/topic/alert/" + dto.getRobotId();
         messaging.convertAndSend(destination, dto);
-        log.info("생존자 감지 알림 브로드캐스트 | robotId: {} | survivalRate: {}",
-                dto.getRobotId(), dto.getSurvivalRate());
+        log.info("사람 탐지 알림 브로드캐스트 | robotId: {} | confidence: {}",
+                dto.getRobotId(), dto.getDetectionConfidence());
+    }
+
+    public void broadcastRobotStatus(String robotId, Map<String, Object> status) {
+        messaging.convertAndSend("/topic/status/" + robotId, status);
     }
 }

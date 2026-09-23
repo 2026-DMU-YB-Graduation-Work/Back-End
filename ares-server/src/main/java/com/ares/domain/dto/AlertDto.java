@@ -12,15 +12,10 @@ import lombok.*;
  *   "robotId": "robot-01",
  *   "missionId": 1,
  *   "timestamp": 1710000000000,
- *   "lat": 37.501,
- *   "lng": 127.001,
- *   "survivalRate": 0.91,
- *   "triggers": {
- *     "camera": true,
- *     "thermal": true,
- *     "sound": false
- *   },
- *   "snapshotUrl": "http://192.168.0.10:5000/snapshot/abc.jpg"
+ *   "posX": 1.25,
+ *   "posY": -0.40,
+ *   "heading": 90.0,
+ *   "detectionConfidence": 0.91
  * }
  */
 @Getter
@@ -34,17 +29,31 @@ public class AlertDto {
     private Long missionId;
     private Long timestamp;
 
-    private Double posX;      // lat 대신 변경
-    private Double posY;      // lng 대신 변경
-    private Double heading;   // 감지 당시 방향 추가
-    private Double survivalRate;
+    private Double posX;
+    private Double posY;
+    private Double heading;
+    private Double detectionConfidence;
+    /** Optional Jetson metadata. Legacy producers may omit all of these fields. */
+    private String eventId;
+    private String detectedAt;
+    private String objectType;
+    private Boolean estimated;
+    private Boolean positionEstimated;
+    private String locationSource;
+    private String positionSource;
+    private Long positionMeasuredAt;
+    private Integer frameWidth;
+    private Integer frameHeight;
+    private BoundingBox boundingBox;
 
-//    private TriggerPayload triggers;
-//
-//    @Getter @Setter @NoArgsConstructor
-//    public static class TriggerPayload {
-//        private Boolean camera;
-//        private Boolean thermal;
-//        private Boolean sound;
-//    }
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    public static class BoundingBox {
+        private Double x;
+        private Double y;
+        private Double width;
+        private Double height;
+    }
+
 }

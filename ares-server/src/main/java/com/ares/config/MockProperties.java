@@ -14,5 +14,5 @@ public class MockProperties {
     private String robotId;
     private String robotName;
     private long intervalMs;
-    private double survivorRate;
+    private double detectionProbability;
 }

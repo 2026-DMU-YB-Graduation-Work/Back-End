@@ -1,46 +1,57 @@
 package com.ares.config;
 
+import com.ares.time.StorageTime;
+
 import com.ares.domain.entity.User;
 import com.ares.domain.entity.User.UserStatus;
 import com.ares.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class DataInitializer implements CommandLineRunner {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
+    @Value("${ares.bootstrap-admin.username:}")
+    private String bootstrapAdminUsername;
+
+    @Value("${ares.bootstrap-admin.password:}")
+    private String bootstrapAdminPassword;
+
     @Override
     public void run(String... args) throws Exception {
-        // 1. DB에 이미 'admin'이라는 아이디가 있는지 확인
-        if (!userRepository.existsByUsername("admin")) {
-
-            // 2. 없다면 프로젝트 내부의 passwordEncoder를 사용해 'admin'을 안전하게 암호화
-            String encodedPassword = passwordEncoder.encode("admin");
-
-            User adminUser = User.builder()
-                    .username("admin")
-                    .password(encodedPassword)
-                    .role(User.Role.ADMIN)
-                    .status(UserStatus.APPROVED)
-                    .createdAt(LocalDateTime.now())
-                    .approvedAt(LocalDateTime.now())
-                    .build();
-
-            // 3. DB에 강제 삽입 및 즉시 반영(Flush)
-            userRepository.saveAndFlush(adminUser);
-
-            System.out.println("=========================================");
-            System.out.println("[⚠️ 시스템 최고 관리자 계정이 자동 생성되었습니다]");
-            System.out.println("ID: admin / PW: admin (상태: APPROVED)");
-            System.out.println("=========================================");
+        if (bootstrapAdminUsername.isBlank() || bootstrapAdminPassword.isBlank()) {
+            log.info("초기 관리자 생성을 건너뜁니다. ARES_ADMIN_USERNAME/PASSWORD가 설정되지 않았습니다.");
+            return;
         }
+        if (bootstrapAdminPassword.length() < 12) {
+            throw new IllegalStateException("ARES_ADMIN_PASSWORD는 12자 이상이어야 합니다.");
+        }
+
+        if (userRepository.existsByUsername(bootstrapAdminUsername)) {
+            log.info("초기 관리자 계정이 이미 존재하여 변경하지 않습니다: {}", bootstrapAdminUsername);
+            return;
+        }
+
+        User adminUser = User.builder()
+                        .username(bootstrapAdminUsername)
+                        .password(passwordEncoder.encode(bootstrapAdminPassword))
+                        .name("System Administrator")
+                        .role(User.Role.ADMIN)
+                        .status(UserStatus.APPROVED)
+                        .createdAt(StorageTime.now())
+                        .approvedAt(StorageTime.now())
+                        .build();
+        userRepository.saveAndFlush(adminUser);
+        log.info("초기 관리자 계정을 생성했습니다: {}", bootstrapAdminUsername);
     }
 }

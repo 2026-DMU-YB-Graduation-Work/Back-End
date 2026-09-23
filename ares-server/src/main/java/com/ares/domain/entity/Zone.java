@@ -5,7 +5,10 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(name = "zones")
+@Table(name = "zones", indexes = {
+        @Index(name = "idx_zones_operator_status_id", columnList = "operator, status, id"),
+        @Index(name = "idx_zones_robot_status_id", columnList = "robot_id, status, id")
+})
 @Getter @Setter
 @NoArgsConstructor
 @AllArgsConstructor
@@ -28,6 +31,10 @@ public class Zone {
 
     @Column(nullable = true)
     private String robotId;
+
+    private String lastOperator;
+
+    private String lastRobotId;
 
     @Builder.Default
     @Enumerated(EnumType.STRING)

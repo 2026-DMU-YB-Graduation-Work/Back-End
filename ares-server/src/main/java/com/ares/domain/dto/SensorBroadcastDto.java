@@ -18,7 +18,11 @@ public class SensorBroadcastDto {
 
     private String robotId;
     private Long missionId;
+    /** Device measurement time kept for backwards-compatible clients. */
     private LocalDateTime timestamp;
+    /** Device measurement time and backend receipt time as epoch milliseconds. */
+    private Long measuredAt;
+    private Long receivedAt;
 
     // 자이로 원시값
     private Double gyroX;
@@ -26,11 +30,36 @@ public class SensorBroadcastDto {
     private Double gyroZ;       // yaw 각속도 (deg/s)
     private Double accelX;
     private Double accelY;
+    private Double accelZ;
     private Double speed;       // 추정 속력 (m/s)
+
+    private PosturePayload posture;
+
+    @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+    public static class PosturePayload {
+        private Boolean imuEnabled;
+        private Boolean busFault;
+        private Double roll;
+        private Double pitch;
+        private String state;
+        private Long sampleAgeMs;
+        private Long sequence;
+        private Double sampleRateHz;
+        private Integer consecutiveFailures;
+        private Boolean compensationEnabled;
+        private String compensationState;
+        private Double compensationScale;
+        private Double appliedRoll;
+        private Double appliedPitch;
+        /** Device epoch timestamp derived from sensor measuredAt - sampleAgeMs. */
+        private Long measuredAt;
+    }
 
     //위치 & 습도
     private Double temperature;
     private Double humidity;
+    /** DHT read time estimated from Pi frame receipt time minus Arduino sample age. */
+    private Long environmentMeasuredAt;
 
     // 거리 센서
     private Integer frontDistance;
@@ -40,10 +69,8 @@ public class SensorBroadcastDto {
     @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
     public static class GasPayload {
         private Double level;
+        private String unit;
     }
-    // AI
-    private Double survivalRate;
-
     // 장애물 경고
     private Boolean obstacleWarning;
 
