@@ -276,13 +276,22 @@ public class MissionController {
         Robot robot = robotResult.get();
 
         LocalDateTime livenessCutoff = StorageTime.now().minusSeconds(5);
-        if (robot.getStatus() != Robot.RobotStatus.ONLINE
-                || !robot.isHardwareReady()
-                || robot.isMovementInhibited()
-                || robot.getLastSeenAt() == null
+        if (robot.isMovementInhibited()) {
+            return ResponseEntity.status(409)
+                    .body("로봇에 안전 정지 잠금이 남아 있습니다. 관리자가 긴급 정지(STOP) 완료를 확인한 뒤 다시 배정해주세요.");
+        }
+        if (robot.getStatus() != Robot.RobotStatus.ONLINE) {
+            return ResponseEntity.status(409)
+                    .body("로봇이 온라인 상태가 아닙니다. Raspberry Pi의 연결 상태를 확인해주세요.");
+        }
+        if (!robot.isHardwareReady()) {
+            return ResponseEntity.status(409)
+                    .body("로봇의 하드웨어 준비가 완료되지 않았습니다. Raspberry Pi와 Arduino의 연결 및 보정 상태를 확인해주세요.");
+        }
+        if (robot.getLastSeenAt() == null
                 || robot.getLastSeenAt().isBefore(livenessCutoff)) {
             return ResponseEntity.status(409)
-                    .body("최근 5초 안에 하드웨어 준비가 확인된 온라인 로봇만 배정할 수 있습니다.");
+                    .body("최근 5초 동안 로봇 상태를 수신하지 못했습니다. Raspberry Pi와 MQTT 연결을 확인한 뒤 다시 배정해주세요.");
         }
 
         if (robot.getUsageStatus() == Robot.UsageStatus.IN_USE) {

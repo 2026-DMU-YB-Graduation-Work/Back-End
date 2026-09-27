@@ -38,8 +38,13 @@ import static org.mockito.Mockito.*;
 class EnvironmentPipelineContractTest {
 
     @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void preservesFreshOrExpiredDhtThroughSensorStorageDetectionAndRest(boolean freshDht) {
+    @ValueSource(strings = {"fresh", "missing", "legacy", "stale"})
+    void preservesFreshOrExpiredDhtThroughSensorStorageDetectionAndRest(String mode) {
+        boolean valuesPresent = !"missing".equals(mode);
+        // Even an age accepted by the firmware may have expired by detection time.
+        long dhtAge = "stale".equals(mode) ? 5000 : 2000;
+        String ageField = "legacy".equals(mode) ? "" : ",\"sampleAgeMs\":"
+                + (valuesPresent ? Long.toString(dhtAge) : "null");
         RobotRepository robots = mock(RobotRepository.class);
         ZoneRepository zones = mock(ZoneRepository.class);
         SensorLogRepository sensorLogs = mock(SensorLogRepository.class);
@@ -64,10 +69,10 @@ class EnvironmentPipelineContractTest {
         // Arduino's dht11 alias and ADC unit are preserved by the Pi publisher.
         String sensorJson = """
                 {"robotId":"robot-01","timestamp":%d,
-                 "dht11":{"temperature":%s,"humidity":%s},
+                 "dht11":{"temperature":%s,"humidity":%s%s},
                  "gas":{"level":360,"unit":"adc"},
                  "position":{"posX":1.5,"posY":-0.5,"heading":90}}
-                """.formatted(measuredAt, freshDht ? "40" : "null", freshDht ? "60" : "null");
+                """.formatted(measuredAt, valuesPresent ? "40" : "null", valuesPresent ? "60" : "null", ageField);
         subscriber.handleMessage(MessageBuilder.withPayload(sensorJson)
                 .setHeader(MqttHeaders.RECEIVED_TOPIC, "hexapod/robot-01/sensors").build());
 
@@ -77,8 +82,10 @@ class EnvironmentPipelineContractTest {
         verify(websocket).broadcastSensor(broadcast.capture());
         assertEquals(360.0, broadcast.getValue().getGas().getLevel());
         assertEquals("adc", broadcast.getValue().getGas().getUnit());
-        assertEquals(freshDht ? 40.0 : null, savedSensor.getValue().getTemperature());
-        assertEquals(freshDht ? 60.0 : null, broadcast.getValue().getHumidity());
+        assertEquals(valuesPresent ? 40.0 : null, savedSensor.getValue().getTemperature());
+        assertEquals(valuesPresent ? 60.0 : null, broadcast.getValue().getHumidity());
+        assertEquals(valuesPresent && !"legacy".equals(mode) ? measuredAt - dhtAge : null,
+                broadcast.getValue().getEnvironmentMeasuredAt());
 
         // Jetson references this exact sensor message for its estimated location.
         String alertJson = """
@@ -99,16 +106,22 @@ class EnvironmentPipelineContractTest {
         verify(access).requireMissionAccess(null, 42L);
         assertEquals(42L, response.missionId());
         assertEquals(measuredAt, response.positionMeasuredAt());
-        if (freshDht) {
+        if ("fresh".equals(mode)) {
             assertEquals("SCORED", response.priorityStatus());
             assertEquals(78.7, response.priorityScore());
             assertEquals(40.0, response.environment().temperature());
             assertEquals(60.0, response.environment().humidity());
             assertEquals("adc", response.environment().gasUnit());
             assertEquals(measuredAt, response.environment().measuredAt());
+            assertEquals(measuredAt - dhtAge, response.environment().dhtMeasuredAt());
+            assertTrue(response.priorityModel().startsWith("ENVIRONMENT_HEURISTIC_V2:"));
         } else {
             assertEquals("UNASSESSED", response.priorityStatus());
-            assertEquals("MISSING_ENVIRONMENT", response.priorityReason());
+            assertEquals(switch (mode) {
+                case "missing" -> "MISSING_ENVIRONMENT";
+                case "legacy" -> "MISSING_ENVIRONMENT_TIME";
+                default -> "STALE_ENVIRONMENT";
+            }, response.priorityReason());
             assertNull(response.priorityScore());
             assertNull(response.environment());
         }

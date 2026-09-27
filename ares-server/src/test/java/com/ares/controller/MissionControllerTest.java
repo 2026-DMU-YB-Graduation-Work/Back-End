@@ -12,6 +12,8 @@ import com.ares.service.RobotCommandService;
 import com.ares.service.RobotControlLeaseService;
 import com.ares.mqtt.MqttPublisher;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
@@ -21,6 +23,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -57,12 +60,22 @@ class MissionControllerTest {
                 2L, Map.of("robotId", "robot-01"), auth);
 
         assertEquals(409, response.getStatusCode().value());
+        assertTrue(response.getBody().toString().contains("안전 정지 잠금"));
+        assertTrue(inhibited.isMovementInhibited());
         verify(robots, never()).save(inhibited);
         verify(zones, never()).save(zone);
     }
 
-    @Test
-    void refusesAssignmentWhenOnlineFlagHasNoFreshHardwareProof() {
+    @ParameterizedTest
+    @CsvSource({
+            "ONLINE, true, 6, 최근 5초",
+            "ONLINE, true, -1, 최근 5초",
+            "ONLINE, false, 0, 하드웨어 준비",
+            "OFFLINE, false, 0, 온라인 상태",
+            "ERROR, false, 0, 온라인 상태"
+    })
+    void refusesAssignmentWithSpecificReadinessReason(
+            Robot.RobotStatus status, boolean hardwareReady, int ageSeconds, String reason) {
         MissionRepository missions = mock(MissionRepository.class);
         RobotRepository robots = mock(RobotRepository.class);
         UserRepository users = mock(UserRepository.class);
@@ -75,8 +88,9 @@ class MissionControllerTest {
                 "operator1", null, List.of(new SimpleGrantedAuthority("ROLE_OPERATOR")));
         Mission mission = Mission.builder().id(1L).status(Mission.MissionStatus.IN_PROGRESS).build();
         Zone zone = Zone.builder().id(2L).mission(mission).status(Zone.ZoneStatus.READY).build();
-        Robot stale = Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
-                .hardwareReady(true).lastSeenAt(StorageTime.now().minusSeconds(6))
+        Robot stale = Robot.builder().robotKey("robot-01").status(status)
+                .hardwareReady(hardwareReady)
+                .lastSeenAt(ageSeconds < 0 ? null : StorageTime.now().minusSeconds(ageSeconds))
                 .usageStatus(Robot.UsageStatus.AVAILABLE).build();
         when(users.findByUsername("operator1")).thenReturn(Optional.of(
                 User.builder().username("operator1").status(User.UserStatus.APPROVED).build()));
@@ -89,6 +103,9 @@ class MissionControllerTest {
                 2L, Map.of("robotId", "robot-01"), auth);
 
         assertEquals(409, response.getStatusCode().value());
+        assertTrue(response.getBody().toString().contains(reason));
+        assertEquals(Zone.ZoneStatus.READY, zone.getStatus());
+        assertEquals(Robot.UsageStatus.AVAILABLE, stale.getUsageStatus());
         verify(robots, never()).save(stale);
         verify(zones, never()).save(zone);
     }

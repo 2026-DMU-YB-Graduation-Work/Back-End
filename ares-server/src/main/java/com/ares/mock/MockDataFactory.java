@@ -71,10 +71,12 @@ public class MockDataFactory {
         SensorDataDto.EnvironmentPayload env = new SensorDataDto.EnvironmentPayload();
         env.setTemperature(20.0 + random.nextDouble() * 25.0); // 20~45도
         env.setHumidity(30.0 + random.nextDouble() * 40.0);   // 30~70%
+        env.setSampleAgeMs(0L); // 이 tick에서 생성한 가상 측정값
         dto.setEnvironment(env);
 
         SensorDataDto.GasPayload gas = new SensorDataDto.GasPayload();
         gas.setLevel(10.0 + random.nextDouble() * 10.0);
+        gas.setUnit("adc"); // 가상 ADC값이며 실제 농도가 아니다.
         dto.setGas(gas);
 
         SensorDataDto.PositionPayload pos = new SensorDataDto.PositionPayload();
@@ -113,6 +115,7 @@ public class MockDataFactory {
         alert.setPosX(base.getPosition().getPosX()); // 현재 위치 복사[cite: 1]
         alert.setPosY(base.getPosition().getPosY());
         alert.setHeading(base.getPosition().getHeading());
+        alert.setPositionMeasuredAt(base.getTimestamp());
         return alert;
     }
 

@@ -122,14 +122,14 @@ public class MockSensorScheduler {
         try {
             SensorDataDto sensorDto = factory.nextSensorData(props.getRobotId(), missionId);
 
+            // 탐지 위치가 참조하는 센서를 먼저 저장·발행해야 같은 시점의 환경을 사용한다.
+            if (!sensorService.process(sensorDto)) return;
+
             // 생존자 감지 이벤트 확률적 발생
             if (random.nextDouble() < props.getDetectionProbability()) {
                 AlertDto alertDto = factory.createSurvivorAlert(props.getRobotId(), missionId, sensorDto);
                 survivorService.mark(alertDto);
             }
-
-            // 실제 파이프라인과 동일한 경로로 처리
-            sensorService.process(sensorDto);
 
         } catch (Exception e) {
             log.error("[MOCK] 센서 데이터 생성 실패: {}", e.getMessage(), e);
