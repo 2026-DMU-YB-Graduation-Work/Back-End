@@ -19,6 +19,8 @@ import com.ares.service.RobotStatusService;
 import com.ares.websocket.WebSocketPublisher;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.integration.mqtt.support.MqttHeaders;
 import org.springframework.integration.IntegrationMessageHeaderAccessor;
 import org.springframework.integration.acks.SimpleAcknowledgment;
@@ -39,6 +41,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
@@ -106,13 +109,38 @@ class MqttSubscriberTest {
         MqttSubscriber subscriber = new MqttSubscriber(
                 new ObjectMapper(), sensors, mock(SurvivorService.class), robots);
 
+        SimpleAcknowledgment acknowledgment = mock(SimpleAcknowledgment.class);
         var message = MessageBuilder.withPayload(
                         "{\"robotId\":\"robot-01\",\"timestamp\":"
                                 + System.currentTimeMillis() + "}")
                 .setHeader(MqttHeaders.RECEIVED_TOPIC, "hexapod/robot-01/sensors")
+                .setHeader(IntegrationMessageHeaderAccessor.ACKNOWLEDGMENT_CALLBACK, acknowledgment)
                 .build();
 
         assertThrows(IllegalStateException.class, () -> subscriber.handleMessage(message));
+        verify(acknowledgment, never()).acknowledge();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"sensors", "alert"})
+    void consumesRootNullJsonWithoutCallingDomainServices(String channel) {
+        SensorService sensors = mock(SensorService.class);
+        SurvivorService survivors = mock(SurvivorService.class);
+        RobotRepository robots = mock(RobotRepository.class);
+        when(robots.findByRobotKey("robot-01")).thenReturn(Optional.of(
+                Robot.builder().robotKey("robot-01").build()));
+        MqttSubscriber subscriber = new MqttSubscriber(
+                new ObjectMapper(), sensors, survivors, robots);
+        SimpleAcknowledgment acknowledgment = mock(SimpleAcknowledgment.class);
+
+        subscriber.handleMessage(MessageBuilder.withPayload("null")
+                .setHeader(MqttHeaders.RECEIVED_TOPIC, "hexapod/robot-01/" + channel)
+                .setHeader(IntegrationMessageHeaderAccessor.ACKNOWLEDGMENT_CALLBACK, acknowledgment)
+                .build());
+
+        verify(acknowledgment).acknowledge();
+        verifyNoInteractions(sensors, survivors);
+        verify(robots, never()).touchAndRecoverOffline(any(), any(), any(), any());
     }
 
     @Test

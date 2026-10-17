@@ -106,6 +106,9 @@ public class MqttSubscriber {
             }
             if (topic.endsWith("/sensors")) {
                 SensorDataDto sensorData = objectMapper.readValue(payload, SensorDataDto.class);
+                if (sensorData == null) {
+                    throw new IllegalArgumentException("센서 payload는 JSON 객체여야 합니다.");
+                }
                 if (!topicRobotId.equals(sensorData.getRobotId())) {
                     log.warn(
                             "센서 robotId 보정 | payload: {} | topic: {}",
@@ -123,6 +126,9 @@ public class MqttSubscriber {
                 }
             } else if (topic.endsWith("/alert")) {
                 AlertDto alert = objectMapper.readValue(payload, AlertDto.class);
+                if (alert == null) {
+                    throw new IllegalArgumentException("탐지 payload는 JSON 객체여야 합니다.");
+                }
                 alert.setRobotId(topicRobotId);
                 survivorService.mark(alert);
             } else if (topic.endsWith("/status")) {

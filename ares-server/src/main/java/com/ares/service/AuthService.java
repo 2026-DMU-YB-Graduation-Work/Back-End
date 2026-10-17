@@ -1,6 +1,7 @@
 package com.ares.service;
 
 import com.ares.time.StorageTime;
+import java.nio.charset.StandardCharsets;
 
 import com.ares.domain.dto.AuthDto;
 import com.ares.domain.entity.User;
@@ -25,6 +26,8 @@ public class AuthService {
     private static final String DUMMY_PASSWORD_HASH =
             "$2b$10$ppfvWvONp8rdNuX4k103g.nZhOBlbfejCOchfYA4PnTukeyFVPeUa";
 
+    private static final int MAX_PASSWORD_BYTES = 72;
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtProvider jwtProvider;
@@ -35,6 +38,7 @@ public class AuthService {
         if (req == null || isBlank(req.getUsername()) || isBlank(req.getPassword())) {
             throw new IllegalArgumentException("아이디와 비밀번호를 입력해주세요.");
         }
+        validatePasswordBytes(req.getPassword());
         String normalizedUsername = req.getUsername().trim();
         if (normalizedUsername.length() < 3 || normalizedUsername.length() > 50) {
             throw new IllegalArgumentException("아이디 또는 비밀번호가 올바르지 않습니다.");
@@ -76,9 +80,10 @@ public class AuthService {
         if (username.length() < 3 || username.length() > 50) {
             throw new IllegalArgumentException("아이디는 3~50자로 입력해주세요.");
         }
-        if (req.getPassword().length() < 8 || req.getPassword().length() > 100) {
-            throw new IllegalArgumentException("비밀번호는 8~100자로 입력해주세요.");
+        if (req.getPassword().length() < 8) {
+            throw new IllegalArgumentException("비밀번호는 8자 이상, UTF-8 기준 72바이트 이하로 입력해주세요.");
         }
+        validatePasswordBytes(req.getPassword());
         if (!req.getPassword().equals(req.getPasswordCheck())) {
             throw new IllegalArgumentException("비밀번호 확인이 일치하지 않습니다.");
         }
@@ -107,6 +112,13 @@ public class AuthService {
                     .build());
         } catch (DataIntegrityViolationException exception) {
             throw new IllegalArgumentException("이미 존재하는 계정입니다: " + username);
+        }
+    }
+
+    private void validatePasswordBytes(String password) {
+        // BCrypt ignores bytes after the first 72; never authenticate a truncated input.
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new IllegalArgumentException("비밀번호는 UTF-8 기준 72바이트 이하여야 합니다. 기존 긴 비밀번호는 관리자에게 재설정을 요청해주세요.");
         }
     }
 

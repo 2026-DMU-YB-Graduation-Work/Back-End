@@ -29,6 +29,17 @@ import static org.mockito.Mockito.doThrow;
 class SensorServiceTest {
 
     @Test
+    void serializesUnassignedMissionExplicitlyForFrontendScopeValidation() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var dto = SensorBroadcastDto.builder().robotId("robot-01").build();
+        var unassigned = mapper.readTree(mapper.writeValueAsString(dto));
+        assertTrue(unassigned.has("missionId"));
+        assertTrue(unassigned.get("missionId").isNull());
+        dto.setMissionId(42L);
+        assertEquals(42L, mapper.readTree(mapper.writeValueAsString(dto)).get("missionId").longValue());
+    }
+
+    @Test
     void dhtAgeMustBeAnIntegerAndLegacyOmissionRemainsUnknown() throws Exception {
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
         for (String invalid : new String[]{"true", "false", "1.5", "\"0\"", "{}", "[]"}) {
@@ -408,12 +419,13 @@ class SensorServiceTest {
         SensorService service = new SensorService(
                 sensorLogs, zones, webSocket, realtimeStore);
 
-        Mission mission = Mission.builder().id(42L).build();
+        Mission mission = Mission.builder().id(42L).status(Mission.MissionStatus.IN_PROGRESS).build();
         Zone zone = Zone.builder()
                 .id(7L)
                 .mission(mission)
                 .robotId("robot-01")
                 .status(Zone.ZoneStatus.RUNNING)
+                .assignedAt(com.ares.time.StorageTime.now().minusMinutes(1))
                 .build();
         when(zones.findTopByRobotIdAndStatusOrderByIdDesc(
                 "robot-01", Zone.ZoneStatus.RUNNING)).thenReturn(Optional.of(zone));
@@ -502,9 +514,10 @@ class SensorServiceTest {
         WebSocketPublisher webSocket = mock(WebSocketPublisher.class);
         SensorRealtimeStore store = new SensorRealtimeStore();
         SensorService service = new SensorService(sensorLogs, zones, webSocket, store);
-        Mission mission = Mission.builder().id(7L).build();
+        Mission mission = Mission.builder().id(7L).status(Mission.MissionStatus.IN_PROGRESS).build();
         Zone zone = Zone.builder().mission(mission).robotId("robot-order")
-                .status(Zone.ZoneStatus.RUNNING).build();
+                .status(Zone.ZoneStatus.RUNNING)
+                .assignedAt(com.ares.time.StorageTime.now().minusMinutes(1)).build();
         when(zones.findTopByRobotIdAndStatusOrderByIdDesc(
                 "robot-order", Zone.ZoneStatus.RUNNING)).thenReturn(Optional.of(zone));
         long latest = System.currentTimeMillis();
@@ -536,9 +549,10 @@ class SensorServiceTest {
         WebSocketPublisher webSocket = mock(WebSocketPublisher.class);
         SensorRealtimeStore store = new SensorRealtimeStore();
         SensorService service = new SensorService(sensorLogs, zones, webSocket, store);
-        Mission mission = Mission.builder().id(9L).build();
+        Mission mission = Mission.builder().id(9L).status(Mission.MissionStatus.IN_PROGRESS).build();
         Zone zone = Zone.builder().mission(mission).robotId("robot-retry")
-                .status(Zone.ZoneStatus.RUNNING).build();
+                .status(Zone.ZoneStatus.RUNNING)
+                .assignedAt(com.ares.time.StorageTime.now().minusMinutes(1)).build();
         when(zones.findTopByRobotIdAndStatusOrderByIdDesc(
                 "robot-retry", Zone.ZoneStatus.RUNNING)).thenReturn(Optional.of(zone));
         doThrow(new RuntimeException("database unavailable"))
@@ -557,4 +571,54 @@ class SensorServiceTest {
         verify(webSocket, times(1)).broadcastSensor(any(SensorBroadcastDto.class));
         verify(sensorLogs, times(2)).saveAndFlush(any(SensorLog.class));
     }
+    @Test
+    void doesNotSaveDelayedSensorUnderNewAssignment() {
+        assertSensorAssignment(-1L, true, Mission.MissionStatus.IN_PROGRESS, false);
+    }
+
+    @Test
+    void acceptsSensorExactlyAtAssignmentStart() {
+        assertSensorAssignment(0L, true, Mission.MissionStatus.IN_PROGRESS, true);
+    }
+
+    @Test
+    void legacyAssignmentWithoutStartTimeRemainsRealtimeOnly() {
+        assertSensorAssignment(1L, false, Mission.MissionStatus.IN_PROGRESS, false);
+    }
+
+    @Test
+    void completedOrAbortedMissionDoesNotAccumulateSensorHistory() {
+        assertSensorAssignment(1L, true, Mission.MissionStatus.COMPLETED, false);
+        assertSensorAssignment(1L, true, Mission.MissionStatus.ABORTED, false);
+    }
+
+    private void assertSensorAssignment(long eventOffset, boolean hasAssignedAt,
+                                        Mission.MissionStatus status, boolean attributed) {
+        long assignedAt = System.currentTimeMillis() - 1000;
+        Mission mission = Mission.builder().id(42L).status(status).build();
+        Zone zone = Zone.builder().mission(mission).robotId("robot-01")
+                .status(Zone.ZoneStatus.RUNNING)
+                .assignedAt(hasAssignedAt ? java.time.LocalDateTime.ofInstant(
+                        java.time.Instant.ofEpochMilli(assignedAt), java.time.ZoneId.of("Asia/Seoul")) : null)
+                .build();
+        ZoneRepository zones = mock(ZoneRepository.class);
+        when(zones.findTopByRobotIdAndStatusOrderByIdDesc("robot-01", Zone.ZoneStatus.RUNNING))
+                .thenReturn(Optional.of(zone));
+        SensorLogRepository logs = mock(SensorLogRepository.class);
+        SensorRealtimeStore store = new SensorRealtimeStore();
+        WebSocketPublisher webSocket = mock(WebSocketPublisher.class);
+        SensorService service = new SensorService(logs, zones, webSocket, store);
+        SensorDataDto dto = new SensorDataDto();
+        dto.setRobotId("robot-01");
+        dto.setMissionId(999L); // Never trust a producer's mission claim.
+        dto.setTimestamp(assignedAt + eventOffset);
+
+        assertTrue(service.process(dto));
+
+        assertEquals(attributed ? 42L : null, dto.getMissionId());
+        assertEquals(attributed ? 42L : null, store.getLatest("robot-01").orElseThrow().getMissionId());
+        verify(logs, times(attributed ? 1 : 0)).saveAndFlush(any(SensorLog.class));
+        verify(webSocket).broadcastSensor(any(SensorBroadcastDto.class));
+    }
+
 }

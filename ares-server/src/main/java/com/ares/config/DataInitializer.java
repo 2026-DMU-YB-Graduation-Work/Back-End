@@ -1,6 +1,7 @@
 package com.ares.config;
 
 import com.ares.time.StorageTime;
+import java.nio.charset.StandardCharsets;
 
 import com.ares.domain.entity.User;
 import com.ares.domain.entity.User.UserStatus;
@@ -35,6 +36,10 @@ public class DataInitializer implements CommandLineRunner {
         }
         if (bootstrapAdminPassword.length() < 12) {
             throw new IllegalStateException("ARES_ADMIN_PASSWORD는 12자 이상이어야 합니다.");
+        }
+
+        if (bootstrapAdminPassword.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalStateException("ARES_ADMIN_PASSWORD는 UTF-8 기준 72바이트 이하여야 합니다.");
         }
 
         if (userRepository.existsByUsername(bootstrapAdminUsername)) {

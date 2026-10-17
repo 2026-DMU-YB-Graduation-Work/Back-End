@@ -33,7 +33,7 @@ public class AlertDto {
     private Double posY;
     private Double heading;
     private Double detectionConfidence;
-    /** Optional Jetson metadata. Legacy producers may omit all of these fields. */
+    /** Optional detector metadata. Legacy producers may omit all of these fields. */
     private String eventId;
     private String detectedAt;
     private String objectType;

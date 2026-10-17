@@ -231,6 +231,7 @@ public class SensorService {
         if (dto.getRobotId() != null && !dto.getRobotId().isBlank()) {
             return zoneRepository
                     .findTopByRobotIdAndStatusOrderByIdDesc(dto.getRobotId(), Zone.ZoneStatus.RUNNING)
+                    .filter(zone -> AssignmentEventTime.covers(zone, dto.getTimestamp()))
                     .map(Zone::getMission)
                     .orElse(null);
         }

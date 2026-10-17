@@ -15,12 +15,25 @@ public interface ZoneRepository extends JpaRepository<Zone, Long> {
     List<Zone> findByMissionIdAndStatus(Long missionId, Zone.ZoneStatus status);
     @EntityGraph(attributePaths = "mission")
     Optional<Zone> findTopByOperatorAndStatusOrderByIdDesc(String operator, Zone.ZoneStatus status);
+    @EntityGraph(attributePaths = "mission")
     Optional<Zone> findTopByRobotIdAndStatusOrderByIdDesc(String robotId, Zone.ZoneStatus status);
     boolean existsByRobotId(String robotId);
     boolean existsByRobotIdAndOperatorAndStatus(
             String robotId, String operator, Zone.ZoneStatus status);
     boolean existsByMissionIdAndOperatorAndStatus(
             Long missionId, String operator, Zone.ZoneStatus status);
+
+    @Query("select z.mission.id from Zone z where z.id = :id")
+    Optional<Long> findMissionIdById(Long id);
+
+    // A current locking read avoids a stale REPEATABLE READ snapshot after waiting for the user lock.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select z from Zone z where z.operator = :operator and z.status = :status order by z.id")
+    List<Zone> findActiveAssignmentsForUpdate(String operator, Zone.ZoneStatus status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select z from Zone z where z.mission.id = :missionId order by z.id")
+    List<Zone> findByMissionIdForUpdate(Long missionId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select z from Zone z where z.id = :id")

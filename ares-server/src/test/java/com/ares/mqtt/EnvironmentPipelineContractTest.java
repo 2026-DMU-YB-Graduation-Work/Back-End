@@ -1,6 +1,7 @@
 package com.ares.mqtt;
 
 import com.ares.controller.SurvivorController;
+import com.ares.time.StorageTime;
 import com.ares.domain.dto.AlertDto;
 import com.ares.domain.dto.SensorBroadcastDto;
 import com.ares.domain.entity.Mission;
@@ -38,19 +39,22 @@ import static org.mockito.Mockito.*;
 class EnvironmentPipelineContractTest {
 
     @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void preservesFreshOrExpiredDhtThroughSensorStorageDetectionAndRest(boolean freshDht) {
+    @ValueSource(strings = {"fresh", "expired", "missing-age"})
+    void preservesDhtFreshnessThroughSensorStorageDetectionAndRest(String dhtState) {
+        boolean freshDht = !"expired".equals(dhtState);
+        boolean missingAge = "missing-age".equals(dhtState);
         RobotRepository robots = mock(RobotRepository.class);
         ZoneRepository zones = mock(ZoneRepository.class);
         SensorLogRepository sensorLogs = mock(SensorLogRepository.class);
         SurvivorMarkRepository marks = mock(SurvivorMarkRepository.class);
         WebSocketPublisher websocket = mock(WebSocketPublisher.class);
-        Mission mission = Mission.builder().id(42L).build();
+        Mission mission = Mission.builder().id(42L).status(Mission.MissionStatus.IN_PROGRESS).build();
         when(robots.findByRobotKey("robot-01")).thenReturn(Optional.of(
                 Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE).build()));
         when(zones.findTopByRobotIdAndStatusOrderByIdDesc("robot-01", Zone.ZoneStatus.RUNNING))
                 .thenReturn(Optional.of(Zone.builder().mission(mission)
-                        .robotId("robot-01").status(Zone.ZoneStatus.RUNNING).build()));
+                        .robotId("robot-01").status(Zone.ZoneStatus.RUNNING)
+                        .assignedAt(StorageTime.now().minusMinutes(1)).build()));
         when(marks.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         SensorRealtimeStore store = new SensorRealtimeStore();
@@ -64,10 +68,11 @@ class EnvironmentPipelineContractTest {
         // Arduino's dht11 alias and ADC unit are preserved by the Pi publisher.
         String sensorJson = """
                 {"robotId":"robot-01","timestamp":%d,
-                 "dht11":{"temperature":%s,"humidity":%s},
+                 "dht11":{"temperature":%s,"humidity":%s%s},
                  "gas":{"level":360,"unit":"adc"},
                  "position":{"posX":1.5,"posY":-0.5,"heading":90}}
-                """.formatted(measuredAt, freshDht ? "40" : "null", freshDht ? "60" : "null");
+                """.formatted(measuredAt, freshDht ? "40" : "null", freshDht ? "60" : "null",
+                        missingAge ? "" : ",\"sampleAgeMs\":" + (freshDht ? "500" : "null"));
         subscriber.handleMessage(MessageBuilder.withPayload(sensorJson)
                 .setHeader(MqttHeaders.RECEIVED_TOPIC, "hexapod/robot-01/sensors").build());
 
@@ -99,16 +104,21 @@ class EnvironmentPipelineContractTest {
         verify(access).requireMissionAccess(null, 42L);
         assertEquals(42L, response.missionId());
         assertEquals(measuredAt, response.positionMeasuredAt());
-        if (freshDht) {
+        assertEquals(freshDht && !missingAge ? measuredAt - 500 : null,
+                broadcast.getValue().getEnvironmentMeasuredAt());
+        if (freshDht && !missingAge) {
             assertEquals("SCORED", response.priorityStatus());
             assertEquals(78.7, response.priorityScore());
             assertEquals(40.0, response.environment().temperature());
             assertEquals(60.0, response.environment().humidity());
             assertEquals("adc", response.environment().gasUnit());
             assertEquals(measuredAt, response.environment().measuredAt());
+            assertEquals(measuredAt - 500, response.environment().dhtMeasuredAt());
+            assertTrue(response.priorityModel().startsWith("ENVIRONMENT_HEURISTIC_V2:"));
         } else {
             assertEquals("UNASSESSED", response.priorityStatus());
-            assertEquals("MISSING_ENVIRONMENT", response.priorityReason());
+            assertEquals(missingAge ? "MISSING_ENVIRONMENT_TIME" : "MISSING_ENVIRONMENT",
+                    response.priorityReason());
             assertNull(response.priorityScore());
             assertNull(response.environment());
         }

@@ -3,6 +3,7 @@ package com.ares.domain.entity;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "zones", indexes = {
@@ -31,6 +32,10 @@ public class Zone {
 
     @Column(nullable = true)
     private String robotId;
+
+    // Null on legacy assignments: their actual start time is unknown.
+    @Column(name = "assigned_at")
+    private LocalDateTime assignedAt;
 
     private String lastOperator;
 

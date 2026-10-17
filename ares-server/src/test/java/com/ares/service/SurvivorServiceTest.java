@@ -32,12 +32,13 @@ class SurvivorServiceTest {
         WebSocketPublisher webSocket = mock(WebSocketPublisher.class);
         SurvivorService service = service(marks, zones, webSocket);
 
-        Mission mission = Mission.builder().id(42L).build();
+        Mission mission = Mission.builder().id(42L).status(Mission.MissionStatus.IN_PROGRESS).build();
         Zone zone = Zone.builder()
                 .id(7L)
                 .mission(mission)
                 .robotId("robot-01")
                 .status(Zone.ZoneStatus.RUNNING)
+                .assignedAt(com.ares.time.StorageTime.now().minusMinutes(1))
                 .build();
         when(zones.findTopByRobotIdAndStatusOrderByIdDesc(
                 "robot-01", Zone.ZoneStatus.RUNNING)).thenReturn(Optional.of(zone));
@@ -84,11 +85,12 @@ class SurvivorServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.mark(missingTimestamp));
         verify(webSocket, never()).broadcastAlert(missingTimestamp);
 
-        Mission mission = Mission.builder().id(42L).build();
+        Mission mission = Mission.builder().id(42L).status(Mission.MissionStatus.IN_PROGRESS).build();
         when(zones.findTopByRobotIdAndStatusOrderByIdDesc(
                 "robot-01", Zone.ZoneStatus.RUNNING)).thenReturn(Optional.of(
                 Zone.builder().mission(mission).robotId("robot-01")
-                        .status(Zone.ZoneStatus.RUNNING).build()));
+                        .status(Zone.ZoneStatus.RUNNING)
+                .assignedAt(com.ares.time.StorageTime.now().minusMinutes(1)).build()));
         AlertDto alert = new AlertDto();
         alert.setRobotId("robot-01");
         long extendedDetectedAt = System.currentTimeMillis();
@@ -256,10 +258,11 @@ class SurvivorServiceTest {
         SensorRealtimeStore sensors = new SensorRealtimeStore();
         SurvivorService service = new SurvivorService(marks, zones, webSocket,
                 new SurvivorMarkWriter(marks), sensors, defaultPriorityCalculator());
-        Mission mission = Mission.builder().id(42L).build();
+        Mission mission = Mission.builder().id(42L).status(Mission.MissionStatus.IN_PROGRESS).build();
         when(zones.findTopByRobotIdAndStatusOrderByIdDesc("robot-01", Zone.ZoneStatus.RUNNING))
                 .thenReturn(Optional.of(Zone.builder().mission(mission).robotId("robot-01")
-                        .status(Zone.ZoneStatus.RUNNING).build()));
+                        .status(Zone.ZoneStatus.RUNNING)
+                .assignedAt(com.ares.time.StorageTime.now().minusMinutes(1)).build()));
         AlertDto alert = alert("evt-snapshot");
         long measuredAt = alert.getTimestamp() - 1000;
         sensors.update(SensorBroadcastDto.builder().robotId("robot-01").missionId(42L)
@@ -299,10 +302,11 @@ class SurvivorServiceTest {
         SensorRealtimeStore sensors = new SensorRealtimeStore();
         SurvivorService service = new SurvivorService(marks, zones, mock(WebSocketPublisher.class),
                 new SurvivorMarkWriter(marks), sensors, defaultPriorityCalculator());
-        Mission mission = Mission.builder().id(42L).build();
+        Mission mission = Mission.builder().id(42L).status(Mission.MissionStatus.IN_PROGRESS).build();
         when(zones.findTopByRobotIdAndStatusOrderByIdDesc("robot-01", Zone.ZoneStatus.RUNNING))
                 .thenReturn(Optional.of(Zone.builder().mission(mission).robotId("robot-01")
-                        .status(Zone.ZoneStatus.RUNNING).build()));
+                        .status(Zone.ZoneStatus.RUNNING)
+                .assignedAt(com.ares.time.StorageTime.now().minusMinutes(1)).build()));
         AlertDto alert = alert("evt-delayed");
         alert.setTimestamp(alert.getTimestamp() - 500);
         long originalMeasuredAt = alert.getTimestamp() - 1500;
@@ -339,8 +343,9 @@ class SurvivorServiceTest {
         SurvivorService service = new SurvivorService(marks, zones, mock(WebSocketPublisher.class),
                 new SurvivorMarkWriter(marks), sensors, defaultPriorityCalculator());
         when(zones.findTopByRobotIdAndStatusOrderByIdDesc("robot-01", Zone.ZoneStatus.RUNNING))
-                .thenReturn(Optional.of(Zone.builder().mission(Mission.builder().id(42L).build())
-                        .robotId("robot-01").status(Zone.ZoneStatus.RUNNING).build()));
+                .thenReturn(Optional.of(Zone.builder().mission(Mission.builder().id(42L).status(Mission.MissionStatus.IN_PROGRESS).build())
+                        .robotId("robot-01").status(Zone.ZoneStatus.RUNNING)
+                .assignedAt(com.ares.time.StorageTime.now().minusMinutes(1)).build()));
         AlertDto alert = alert("evt-no-snapshot");
         alert.setPositionMeasuredAt(alert.getTimestamp() - 2000);
         sensors.update(SensorBroadcastDto.builder().robotId("robot-01").missionId(42L)
@@ -394,6 +399,137 @@ class SurvivorServiceTest {
     }
     private EnvironmentPriorityCalculator defaultPriorityCalculator() {
         return new EnvironmentPriorityCalculator(25, 50, 0.2, 0, 1023, "adc");
+    }
+
+    @Test
+    void delayedDetectionBeforeReassignmentIsSavedWithoutNewMission() {
+        assertDetectionAssignment(-1L, null, true, Mission.MissionStatus.IN_PROGRESS, false);
+    }
+
+    @Test
+    void detectionAtAssignmentBoundaryBelongsToCurrentMission() {
+        assertDetectionAssignment(0L, 0L, true, Mission.MissionStatus.IN_PROGRESS, true);
+    }
+
+    @Test
+    void newDetectionWithOldPositionDoesNotBelongToNewMission() {
+        assertDetectionAssignment(1L, -1L, true, Mission.MissionStatus.IN_PROGRESS, false);
+    }
+
+    @Test
+    void legacyAssignmentWithoutStartTimeDoesNotClaimDetection() {
+        assertDetectionAssignment(1L, null, false, Mission.MissionStatus.IN_PROGRESS, false);
+    }
+
+    @Test
+    void endedMissionDoesNotClaimDetection() {
+        assertDetectionAssignment(1L, null, true, Mission.MissionStatus.COMPLETED, false);
+        assertDetectionAssignment(1L, null, true, Mission.MissionStatus.ABORTED, false);
+    }
+
+    private void assertDetectionAssignment(long eventOffset, Long positionOffset, boolean hasAssignedAt,
+                                           Mission.MissionStatus status, boolean attributed) {
+        long assignedAt = System.currentTimeMillis() - 1000;
+        Mission mission = Mission.builder().id(42L).status(status).build();
+        Zone zone = Zone.builder().mission(mission).robotId("robot-01")
+                .status(Zone.ZoneStatus.RUNNING)
+                .assignedAt(hasAssignedAt ? java.time.LocalDateTime.ofInstant(
+                        java.time.Instant.ofEpochMilli(assignedAt), java.time.ZoneId.of("Asia/Seoul")) : null)
+                .build();
+        ZoneRepository zones = mock(ZoneRepository.class);
+        when(zones.findTopByRobotIdAndStatusOrderByIdDesc("robot-01", Zone.ZoneStatus.RUNNING))
+                .thenReturn(Optional.of(zone));
+        SurvivorMarkRepository marks = mock(SurvivorMarkRepository.class);
+        WebSocketPublisher webSocket = mock(WebSocketPublisher.class);
+        SurvivorService service = service(marks, zones, webSocket);
+        AlertDto dto = alert("evt-assignment");
+        dto.setMissionId(999L);
+        dto.setTimestamp(assignedAt + eventOffset);
+        dto.setPositionMeasuredAt(positionOffset == null ? null : assignedAt + positionOffset);
+        dto.setPosX(1.0);
+        dto.setPosY(2.0);
+
+        service.mark(dto);
+
+        ArgumentCaptor<SurvivorMark> stored = ArgumentCaptor.forClass(SurvivorMark.class);
+        verify(marks).saveAndFlush(stored.capture());
+        assertEquals(attributed ? 42L : null, dto.getMissionId());
+        assertEquals(attributed ? mission : null, stored.getValue().getMission());
+        assertEquals(1.0, stored.getValue().getPosX()); // Preserve evidence on unattributed events.
+        assertEquals("UNASSESSED", stored.getValue().getPriorityStatus());
+        verify(webSocket).broadcastAlert(dto);
+    }
+
+    @Test
+    void exactRetryRestoresStoredMissionInsteadOfClaimingCurrentMission() {
+        SurvivorMarkRepository marks = mock(SurvivorMarkRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        WebSocketPublisher webSocket = mock(WebSocketPublisher.class);
+        SurvivorService service = service(marks, zones, webSocket);
+        AlertDto dto = alert("evt-old-mission");
+        SurvivorMark previous = stored(dto);
+        previous.setMission(Mission.builder().id(7L).build());
+        when(marks.findByEventId(dto.getEventId())).thenReturn(Optional.of(previous));
+        dto.setMissionId(42L);
+
+        service.mark(dto);
+
+        assertEquals(7L, dto.getMissionId());
+        verify(webSocket).broadcastAlert(dto);
+        verify(marks, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void reassignmentWithinSameMissionDoesNotReuseEarlierEnvironment() {
+        long assignedAt = System.currentTimeMillis() - 1000;
+        ZoneRepository zones = mock(ZoneRepository.class);
+        when(zones.findTopByRobotIdAndStatusOrderByIdDesc("robot-01", Zone.ZoneStatus.RUNNING))
+                .thenReturn(Optional.of(Zone.builder().robotId("robot-01")
+                        .mission(Mission.builder().id(42L).status(Mission.MissionStatus.IN_PROGRESS).build())
+                        .status(Zone.ZoneStatus.RUNNING).assignedAt(java.time.LocalDateTime.ofInstant(
+                                java.time.Instant.ofEpochMilli(assignedAt), java.time.ZoneId.of("Asia/Seoul")))
+                        .build()));
+        for (boolean oldDhtOnly : new boolean[]{false, true}) {
+            SurvivorMarkRepository marks = mock(SurvivorMarkRepository.class);
+            SensorRealtimeStore sensors = new SensorRealtimeStore();
+            sensors.update(SensorBroadcastDto.builder().robotId("robot-01").missionId(42L)
+                    .temperature(30.0).humidity(50.0)
+                    .gas(SensorBroadcastDto.GasPayload.builder().level(511.5).unit("adc").build())
+                    .measuredAt(assignedAt + (oldDhtOnly ? 1 : -1))
+                    .environmentMeasuredAt(assignedAt - 1).receivedAt(System.currentTimeMillis()).build());
+            SurvivorService service = new SurvivorService(marks, zones, mock(WebSocketPublisher.class),
+                    new SurvivorMarkWriter(marks), sensors, defaultPriorityCalculator());
+            AlertDto dto = alert("evt-reassigned");
+
+            service.mark(dto);
+
+            ArgumentCaptor<SurvivorMark> saved = ArgumentCaptor.forClass(SurvivorMark.class);
+            verify(marks).saveAndFlush(saved.capture());
+            assertEquals(42L, saved.getValue().getMission().getId());
+            assertEquals("UNASSESSED", saved.getValue().getPriorityStatus());
+            assertEquals(null, saved.getValue().getEnvironmentMeasuredAt());
+        }
+    }
+
+    @Test
+    void legacyDetectionInNewMissionIsNotSuppressedByPreviousMission() {
+        SurvivorMarkRepository marks = mock(SurvivorMarkRepository.class);
+        ZoneRepository zones = mock(ZoneRepository.class);
+        WebSocketPublisher webSocket = mock(WebSocketPublisher.class);
+        AlertDto dto = alert(null);
+        Mission current = Mission.builder().id(42L).status(Mission.MissionStatus.IN_PROGRESS).build();
+        when(zones.findTopByRobotIdAndStatusOrderByIdDesc("robot-01", Zone.ZoneStatus.RUNNING))
+                .thenReturn(Optional.of(Zone.builder().robotId("robot-01").mission(current)
+                        .status(Zone.ZoneStatus.RUNNING)
+                        .assignedAt(com.ares.time.StorageTime.now().minusSeconds(1)).build()));
+        SurvivorMark prior = stored(dto);
+        prior.setMission(Mission.builder().id(7L).build());
+        when(marks.findTopByRobotIdOrderByDetectedAtDesc("robot-01")).thenReturn(Optional.of(prior));
+
+        service(marks, zones, webSocket).mark(dto);
+
+        verify(marks).saveAndFlush(org.mockito.ArgumentMatchers.any());
+        assertEquals(42L, dto.getMissionId());
     }
 
 }

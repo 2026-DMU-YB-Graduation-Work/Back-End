@@ -58,7 +58,8 @@ public class SurvivorService {
                 return;
             }
         }
-        Mission mission = resolveMission(dto);
+        Zone assignment = resolveAssignment(dto);
+        Mission mission = assignment == null ? null : assignment.getMission();
         if (mission == null) {
             log.warn("진행 중인 미션이 없는 사람 탐지 이벤트 저장 | robotId: {}", dto.getRobotId());
         }
@@ -96,7 +97,12 @@ public class SurvivorService {
 
         priorityCalculator.snapshot(mark, sensorRealtimeStore.getForDetection(
                         dto.getRobotId(), dto.getMissionId(), dto.getTimestamp(),
-                        dto.getPositionMeasuredAt()).orElse(null),
+                        dto.getPositionMeasuredAt())
+                        .filter(sensor -> assignment != null
+                                && AssignmentEventTime.covers(assignment, sensor.getMeasuredAt())
+                                && (sensor.getEnvironmentMeasuredAt() == null
+                                || AssignmentEventTime.covers(assignment, sensor.getEnvironmentMeasuredAt())))
+                        .orElse(null),
                 dto.getTimestamp(), System.currentTimeMillis());
 
         try {
@@ -121,6 +127,7 @@ public class SurvivorService {
                     "eventId가 다른 탐지 payload에 이미 사용되었습니다: " + dto.getEventId());
         }
         log.info("동일 사람 탐지 eventId 재전달 무시 | eventId: {}", dto.getEventId());
+        dto.setMissionId(stored.getMission() == null ? null : stored.getMission().getId());
     }
 
     private boolean isExactRetry(AlertDto dto, SurvivorMark stored) {
@@ -230,6 +237,8 @@ public class SurvivorService {
 
     private boolean isDuplicate(AlertDto dto, LocalDateTime detectedAt) {
         return survivorMarkRepository.findTopByRobotIdOrderByDetectedAtDesc(dto.getRobotId())
+                .filter(previous -> Objects.equals(dto.getMissionId(),
+                        previous.getMission() == null ? null : previous.getMission().getId()))
                 .filter(previous -> previous.getDetectedAt() != null
                         && previous.getDetectedAt().isAfter(detectedAt.minus(DUPLICATE_WINDOW)))
                 .filter(previous -> isNearby(previous, dto))
@@ -248,12 +257,14 @@ public class SurvivorService {
         return LocalDateTime.ofInstant(Instant.ofEpochMilli(epochMilli), ZoneId.of("Asia/Seoul"));
     }
 
-    private Mission resolveMission(AlertDto dto) {
+    private Zone resolveAssignment(AlertDto dto) {
         if (dto.getRobotId() == null || dto.getRobotId().isBlank()) return null;
 
         return zoneRepository
                 .findTopByRobotIdAndStatusOrderByIdDesc(dto.getRobotId(), Zone.ZoneStatus.RUNNING)
-                .map(Zone::getMission)
+                .filter(zone -> AssignmentEventTime.covers(zone, dto.getTimestamp()))
+                .filter(zone -> dto.getPositionMeasuredAt() == null
+                        || AssignmentEventTime.covers(zone, dto.getPositionMeasuredAt()))
                 .orElse(null);
     }
 }

@@ -125,10 +125,10 @@ public class MissionController {
     @Transactional
     public ResponseEntity<?> deleteMission(@PathVariable Long missionId) {
 
-        return missionRepository.findById(missionId)
+        return missionRepository.findByIdForUpdate(missionId)
                 .map(mission -> {
 
-                    releaseRobotsForZones(mission.getZones());
+                    releaseRobotsForZones(zoneRepository.findByMissionIdForUpdate(missionId));
                     sensorLogRepository.deleteByMissionId(missionId);
                     survivorMarkRepository.deleteByMissionId(missionId);
                     missionRepository.delete(mission);
@@ -147,7 +147,7 @@ public class MissionController {
         String zoneName = rawZoneName.trim();
         if (zoneName.length() > 255) return ResponseEntity.badRequest().body("구역 이름은 255자 이하로 입력해주세요.");
 
-        return missionRepository.findById(missionId).map(mission -> {
+        return missionRepository.findByIdForUpdate(missionId).map(mission -> {
             if (mission.getStatus() != Mission.MissionStatus.IN_PROGRESS) {
                 return ResponseEntity.status(409).body("진행 중인 미션에만 구역을 추가할 수 있습니다.");
             }
@@ -163,7 +163,7 @@ public class MissionController {
     @DeleteMapping("/{missionId}/zones/{zoneId}")
     @Transactional
     public ResponseEntity<?> deleteZoneFromMission(@PathVariable Long missionId, @PathVariable Long zoneId) {
-        return missionRepository.findById(missionId).map(mission -> {
+        return missionRepository.findByIdForUpdate(missionId).map(mission -> {
             boolean removed = mission.getZones().removeIf(zone -> {
                 if (!zone.getId().equals(zoneId)) {
                     return false;
@@ -189,10 +189,14 @@ public class MissionController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body("올바르지 않은 구역 상태입니다.");
         }
-        Optional<Zone> result = zoneRepository.findByIdForUpdate(zoneId);
+        Optional<Zone> result = lockZoneWithMission(zoneId);
         if (result.isEmpty()) return ResponseEntity.notFound().build();
         Zone zone = result.get();
         if (!canAccessZone(zone, authentication)) return ResponseEntity.status(403).build();
+        if (status == Zone.ZoneStatus.RUNNING
+                && zone.getMission().getStatus() != Mission.MissionStatus.IN_PROGRESS) {
+            return ResponseEntity.status(409).body("진행 중인 미션의 구역만 실행할 수 있습니다.");
+        }
         if (status == Zone.ZoneStatus.RUNNING && (isBlank(zone.getOperator()) || isBlank(zone.getRobotId()))) {
             return ResponseEntity.badRequest().body("운영자와 로봇이 배정된 구역만 RUNNING 상태가 될 수 있습니다.");
         }
@@ -217,7 +221,7 @@ public class MissionController {
                     }
                     mission.setStatus(Mission.MissionStatus.COMPLETED);
                     mission.setEndedAt(StorageTime.now());
-                    mission.getZones().forEach(zone -> {
+                    zoneRepository.findByMissionIdForUpdate(missionId).forEach(zone -> {
                         releaseRobot(zone.getRobotId());
                         archiveAssignment(zone);
                         zone.setStatus(Zone.ZoneStatus.COMPLETED);
@@ -236,11 +240,16 @@ public class MissionController {
         if (body == null) return ResponseEntity.badRequest().body("운영자와 로봇 ID가 필요합니다.");
         String requestedOperator = body.get("operator");
         String robotId = body.get("robotId");
-        String operator = isAdmin(authentication) ? requestedOperator : authentication.getName();
+        String operator = isAdmin(authentication) ? requestedOperator
+                : authentication == null ? null : authentication.getName();
         if (isBlank(operator) || isBlank(robotId)) {
             return ResponseEntity.badRequest().body("운영자와 로봇 ID가 필요합니다.");
         }
-        Optional<User> operatorUser = userRepository.findByUsername(operator);
+        // All assignment mutations lock the mission first; the shared user row serializes
+        // requests for one operator even when the target zones belong to different missions.
+        Optional<Mission> lockedMission = lockMissionForZone(zoneId);
+        if (lockedMission.isEmpty()) return ResponseEntity.notFound().build();
+        Optional<User> operatorUser = userRepository.findByUsernameForUpdate(operator);
         if (operatorUser.isEmpty() || operatorUser.get().getStatus() != User.UserStatus.APPROVED) {
             return ResponseEntity.badRequest().body("승인된 운영자만 구역에 배정할 수 있습니다.");
         }
@@ -259,16 +268,11 @@ public class MissionController {
             return ResponseEntity.status(409).body("다른 운영자가 탐색 중인 구역입니다.");
         }
 
-        Optional<Zone> activeZone =
-                zoneRepository.findTopByOperatorAndStatusOrderByIdDesc(
-                        operator,
-                        Zone.ZoneStatus.RUNNING
-                );
-
-        if (activeZone.isPresent()
-                && !activeZone.get().getId().equals(zoneId)) {
-            return ResponseEntity.badRequest()
-                    .body("이미 다른 구역을 탐색중입니다.");
+        boolean assignedElsewhere = zoneRepository.findActiveAssignmentsForUpdate(
+                operator, Zone.ZoneStatus.RUNNING).stream()
+                .anyMatch(activeZone -> !activeZone.getId().equals(zoneId));
+        if (assignedElsewhere) {
+            return ResponseEntity.badRequest().body("이미 다른 구역을 탐색중입니다.");
         }
 
         Optional<Robot> robotResult = robotRepository.findByRobotKeyForUpdate(robotId);
@@ -294,6 +298,12 @@ public class MissionController {
         if (zone.getRobotId() != null && !zone.getRobotId().equals(robotId)) {
             releaseRobot(zone.getRobotId());
         }
+        boolean sameAssignment = zone.getStatus() == Zone.ZoneStatus.RUNNING
+                && operator.equals(zone.getOperator()) && robotId.equals(zone.getRobotId());
+        if (!sameAssignment) {
+            archiveAssignment(zone);
+            zone.setAssignedAt(StorageTime.now());
+        }
         zone.setOperator(operator);
         zone.setRobotId(robotId);
         zone.setStatus(Zone.ZoneStatus.RUNNING);
@@ -305,7 +315,7 @@ public class MissionController {
     @PutMapping("/zones/{zoneId}/release")
     @Transactional
     public ResponseEntity<?> releaseZoneAssignment(@PathVariable Long zoneId, Authentication authentication) {
-        return zoneRepository.findByIdForUpdate(zoneId).map(zone -> {
+        return lockZoneWithMission(zoneId).map(zone -> {
             if (!canAccessZone(zone, authentication)) return ResponseEntity.status(403).build();
             if (zone.getStatus() != Zone.ZoneStatus.RUNNING) {
                 return ResponseEntity.status(409).body("탐색 중인 구역만 배정을 해제할 수 있습니다.");
@@ -345,7 +355,7 @@ public class MissionController {
     @Transactional
     public ResponseEntity<?> completeZone(@PathVariable Long zoneId, Authentication authentication) {
 
-        return zoneRepository.findByIdForUpdate(zoneId).map(zone -> {
+        return lockZoneWithMission(zoneId).map(zone -> {
             if (!canAccessZone(zone, authentication)) return ResponseEntity.status(403).build();
             if (zone.getStatus() != Zone.ZoneStatus.RUNNING) {
                 return ResponseEntity.status(409).body("탐색 중인 구역만 완료할 수 있습니다.");
@@ -367,7 +377,7 @@ public class MissionController {
     @Transactional
     public ResponseEntity<?> abortZone(@PathVariable Long zoneId, Authentication authentication) {
 
-        return zoneRepository.findByIdForUpdate(zoneId).map(zone -> {
+        return lockZoneWithMission(zoneId).map(zone -> {
             if (!canAccessZone(zone, authentication)) return ResponseEntity.status(403).build();
             if (zone.getStatus() != Zone.ZoneStatus.RUNNING) {
                 return ResponseEntity.status(409).body("탐색 중인 구역만 중단할 수 있습니다.");
@@ -383,6 +393,17 @@ public class MissionController {
             return ResponseEntity.ok(zoneRepository.save(zone));
 
         }).orElse(ResponseEntity.notFound().build());
+    }
+
+    private Optional<Mission> lockMissionForZone(Long zoneId) {
+        // Read only the FK before locking, so an old managed Mission cannot mask its new status.
+        return zoneRepository.findMissionIdById(zoneId)
+                .flatMap(missionRepository::findByIdForUpdate);
+    }
+
+    private Optional<Zone> lockZoneWithMission(Long zoneId) {
+        if (lockMissionForZone(zoneId).isEmpty()) return Optional.empty();
+        return zoneRepository.findByIdForUpdate(zoneId);
     }
 
     private void releaseRobotsForZones(List<Zone> zones) {
@@ -421,6 +442,7 @@ public class MissionController {
     }
 
     private void archiveAssignment(Zone zone) {
+        zone.setAssignedAt(null);
         if (!isBlank(zone.getOperator())) zone.setLastOperator(zone.getOperator());
         if (!isBlank(zone.getRobotId())) zone.setLastRobotId(zone.getRobotId());
     }

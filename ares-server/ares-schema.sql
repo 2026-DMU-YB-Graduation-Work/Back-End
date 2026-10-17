@@ -141,6 +141,7 @@ DROP TABLE IF EXISTS `zones`;
 CREATE TABLE `zones` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `operator` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `assigned_at` datetime(6) DEFAULT NULL,
   `robot_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `status` enum('READY','RUNNING','COMPLETED','ABORTED') COLLATE utf8mb4_unicode_ci NOT NULL,
   `zone_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,

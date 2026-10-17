@@ -17,6 +17,8 @@ import java.time.LocalDateTime;
 public class SensorBroadcastDto {
 
     private String robotId;
+    // Explicit null distinguishes an unassigned event from a legacy publisher omitting the field.
+    @JsonInclude(JsonInclude.Include.ALWAYS)
     private Long missionId;
     /** Device measurement time kept for backwards-compatible clients. */
     private LocalDateTime timestamp;

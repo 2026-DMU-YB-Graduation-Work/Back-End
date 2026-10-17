@@ -46,11 +46,13 @@ class MissionControllerTest {
                 .hardwareReady(true).movementInhibited(true)
                 .lastSeenAt(StorageTime.now())
                 .usageStatus(Robot.UsageStatus.AVAILABLE).build();
-        when(users.findByUsername("operator1")).thenReturn(Optional.of(
+        when(users.findByUsernameForUpdate("operator1")).thenReturn(Optional.of(
                 User.builder().username("operator1").status(User.UserStatus.APPROVED).build()));
+        when(zones.findMissionIdById(2L)).thenReturn(Optional.of(1L));
+        when(missions.findByIdForUpdate(1L)).thenReturn(Optional.of(mission));
         when(zones.findByIdForUpdate(2L)).thenReturn(Optional.of(zone));
-        when(zones.findTopByOperatorAndStatusOrderByIdDesc(
-                "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(Optional.empty());
+        when(zones.findActiveAssignmentsForUpdate(
+                "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(List.of());
         when(robots.findByRobotKeyForUpdate("robot-01")).thenReturn(Optional.of(inhibited));
 
         var response = controller.assignOperatorAndRobot(
@@ -78,11 +80,13 @@ class MissionControllerTest {
         Robot stale = Robot.builder().robotKey("robot-01").status(Robot.RobotStatus.ONLINE)
                 .hardwareReady(true).lastSeenAt(StorageTime.now().minusSeconds(6))
                 .usageStatus(Robot.UsageStatus.AVAILABLE).build();
-        when(users.findByUsername("operator1")).thenReturn(Optional.of(
+        when(users.findByUsernameForUpdate("operator1")).thenReturn(Optional.of(
                 User.builder().username("operator1").status(User.UserStatus.APPROVED).build()));
+        when(zones.findMissionIdById(2L)).thenReturn(Optional.of(1L));
+        when(missions.findByIdForUpdate(1L)).thenReturn(Optional.of(mission));
         when(zones.findByIdForUpdate(2L)).thenReturn(Optional.of(zone));
-        when(zones.findTopByOperatorAndStatusOrderByIdDesc(
-                "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(Optional.empty());
+        when(zones.findActiveAssignmentsForUpdate(
+                "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(List.of());
         when(robots.findByRobotKeyForUpdate("robot-01")).thenReturn(Optional.of(stale));
 
         var response = controller.assignOperatorAndRobot(
@@ -121,11 +125,13 @@ class MissionControllerTest {
                 .usageStatus(Robot.UsageStatus.AVAILABLE).build();
         User operator = User.builder().username("operator1").status(User.UserStatus.APPROVED).build();
 
+        when(zones.findMissionIdById(2L)).thenReturn(Optional.of(1L));
+        when(missions.findByIdForUpdate(1L)).thenReturn(Optional.of(mission));
         when(zones.findByIdForUpdate(2L)).thenReturn(Optional.of(zone));
-        when(zones.findTopByOperatorAndStatusOrderByIdDesc(
-                "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(Optional.of(zone));
+        when(zones.findActiveAssignmentsForUpdate(
+                "operator1", Zone.ZoneStatus.RUNNING)).thenReturn(List.of(zone));
         when(robots.findByRobotKeyForUpdate("robot-new")).thenReturn(Optional.of(newRobot));
-        when(users.findByUsername("operator1")).thenReturn(Optional.of(operator));
+        when(users.findByUsernameForUpdate("operator1")).thenReturn(Optional.of(operator));
         when(robots.findByRobotKey("robot-old")).thenReturn(Optional.of(oldRobot));
         when(zones.save(zone)).thenReturn(zone);
         var response = controller.assignOperatorAndRobot(
@@ -134,6 +140,7 @@ class MissionControllerTest {
         assertEquals(200, response.getStatusCode().value());
         assertEquals("operator1", zone.getOperator());
         assertEquals("robot-new", zone.getRobotId());
+        org.junit.jupiter.api.Assertions.assertNotNull(zone.getAssignedAt());
         assertEquals(Robot.UsageStatus.AVAILABLE, oldRobot.getUsageStatus());
         assertEquals(Robot.UsageStatus.IN_USE, newRobot.getUsageStatus());
         verify(robots).save(oldRobot);
@@ -164,6 +171,8 @@ class MissionControllerTest {
                 .robotId("robot-01").status(Zone.ZoneStatus.RUNNING).build();
         Robot robot = Robot.builder().robotKey("robot-01")
                 .usageStatus(Robot.UsageStatus.IN_USE).build();
+        when(zones.findMissionIdById(2L)).thenReturn(Optional.of(1L));
+        when(missions.findByIdForUpdate(1L)).thenReturn(Optional.of(mission));
         when(zones.findByIdForUpdate(2L)).thenReturn(Optional.of(zone));
         when(robots.findByRobotKey("robot-01")).thenReturn(Optional.of(robot));
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
@@ -203,6 +212,8 @@ class MissionControllerTest {
                     .robotId("robot-01").status(Zone.ZoneStatus.RUNNING).build();
             Robot robot = Robot.builder().robotKey("robot-01")
                     .usageStatus(Robot.UsageStatus.IN_USE).build();
+            when(zones.findMissionIdById(2L)).thenReturn(Optional.of(1L));
+            when(missions.findByIdForUpdate(1L)).thenReturn(Optional.of(mission));
             when(zones.findByIdForUpdate(2L)).thenReturn(Optional.of(zone));
             when(robots.findByRobotKey("robot-01")).thenReturn(Optional.of(robot));
 
